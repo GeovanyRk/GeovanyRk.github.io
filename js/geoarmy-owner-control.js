@@ -39,7 +39,7 @@ root.innerHTML=`<style>
 <hr><h3>Protecciones y actividad</h3>
 <button type="button" data-refresh>Actualizar recursos</button><button type="button" data-history>Historial de puntos</button><button type="button" data-preview>Vista previa de tienda y pase</button>
 <pre data-info></pre></div>
-<p style="font-size:13px;color:#c5bba9">Las protecciones globales y el acceso universal requieren validación. Los controles del VPS y billeteras permanecen deshabilitados hasta aprobar las pruebas de integración.</p></div>`;
+<p style="font-size:13px;color:#c5bba9">Los ajustes afectan únicamente tu cuenta y quedan registrados en auditoría. Las simulaciones no entregan premios ni consumen oportunidades reales.</p></div>`;
 root.setAttribute('data-ga-owner-root','');
 (document.querySelector('#mgDashboard')||document.querySelector('main')||document.body).append(root);
 const $=s=>root.querySelector(s),form=$('form'),action=form.elements.action,value=form.elements.value,original=form.elements.original,submit=$('[type=submit]'),retry=$('[data-retry]'),status=$('[data-status]'),game=$('[data-game]');
