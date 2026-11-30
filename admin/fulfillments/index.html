@@ -50,6 +50,25 @@
     .pnl-err { color:#ff8080; font-size:13px; margin-top:8px; }
     .pnl-empty { color:#a9bad6; text-align:center; padding:40px 0; }
 
+    /* Fotos históricas del producto y acciones de cancelación */
+    .pnl-badge.cancelled { background:rgba(224,82,99,.15); color:#ff9aa6; }
+    .pnl-product { display:flex; align-items:center; gap:12px; min-width:190px; }
+    .pnl-product-copy { min-width:0; overflow-wrap:anywhere; }
+    .pnl-product-copy .pnl-login { margin-top:4px; }
+    .pnl-product-art { display:grid; place-items:center; flex:0 0 66px; width:66px; height:76px; padding:4px; box-sizing:border-box; border:1px solid rgba(169,112,255,.24); border-radius:11px; background:linear-gradient(145deg,#26223c,#151520); overflow:hidden; }
+    .pnl-product-art img { width:100%; height:100%; object-fit:contain; }
+    .pnl-product-art span { font-size:10px; text-align:center; color:#a9bad6; }
+    .pnl-row > .pnl-product { margin:14px 0; }
+    .pnl-modal > .pnl-product { margin:10px 0 14px; }
+    .pnl-modal > .pnl-product .pnl-product-art { width:104px; height:112px; flex-basis:104px; }
+    .pnl-table td .pnl-order-actions { display:flex; flex-direction:column; align-items:stretch; gap:8px; min-width:122px; }
+    .pnl-order-actions .pnl-btn { justify-content:center; text-align:center; }
+    .pnl-btn.cancel-order { background:#b8324b; }
+    .pnl-modal { max-height:calc(100dvh - 44px); overflow:auto; box-sizing:border-box; }
+    .pnl-cancel-confirm { display:flex; align-items:flex-start; gap:9px; color:#ffbcc5; font-size:13px; line-height:1.45; margin-top:12px; }
+    .pnl-cancel-confirm input { margin-top:3px; flex-shrink:0; }
+    @media (max-width:1120px) { .pnl-table-wrap { display:none !important; } .pnl-cards { display:block !important; } }
+
     /* ----- Filtros ----- */
     .pnl-toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; }
     .pnl-search { flex:1 1 220px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:rgba(255,255,255,.05); color:#eaf2ff; font-family:inherit; font-size:14px; }
@@ -117,7 +136,7 @@
         <input type="text" class="pnl-search" id="pnlSearch" placeholder="Buscar por producto, nombre o usuario de Twitch…">
         <label class="pnl-toggle">
           <input type="checkbox" id="pnlShowFulfilled">
-          Mostrar también entregados
+          Mostrar entregados y cancelados
         </label>
       </div>
 
@@ -198,7 +217,8 @@
       pending: 'Pendiente',
       ready: 'Listo',
       processing: 'En proceso',
-      fulfilled: 'Entregado'
+      fulfilled: 'Entregado',
+      cancelled: 'Cancelado y reembolsado'
     };
 
     var TYPE_LABELS = {
@@ -222,6 +242,10 @@
       '42501:auth_required': 'Tu sesión expiró. Vuelve a iniciar sesión.',
       '42501:admin_role_required': 'Tu cuenta no tiene permisos de administrador.',
       '22023:invalid_to_status': 'Estado destino inválido.',
+      '22023:cancel_reason_required': 'Escribe el motivo de la cancelación.',
+      '22023:cancel_not_supported': 'Este pedido requiere revisión manual para cancelarlo.',
+      '22023:original_debit_missing': 'No se pudo verificar el cobro original. No se movió saldo.',
+      '22023:refund_already_exists': 'Ya existe un reembolso vinculado a este pedido. Actualiza la lista.',
       '22023:illegal_transition': 'Esa acción ya no es válida — puede que el estado haya cambiado. Actualiza la lista.',
       '22023:fulfillment_type_not_manual': 'Este fulfillment no se gestiona de forma manual.',
       '22023:order_not_processing_benefits': 'La orden ya no está en un estado que permita esta acción.',
@@ -311,7 +335,7 @@
 
     function currentStatuses() {
       return state.includeFulfilled
-        ? ['pending', 'ready', 'processing', 'fulfilled']
+        ? ['pending', 'ready', 'processing', 'fulfilled', 'cancelled']
         : ['pending', 'ready', 'processing'];
     }
 
@@ -420,6 +444,88 @@
       return row.display_name || row.twitch_login || 'Miembro';
     }
 
+    function productImageUrl(row) {
+      var candidates = [row.product_image_snapshot, row.params_snapshot && row.params_snapshot.image, row.details && row.details.image];
+      for (var j=0; j<candidates.length; j++) {
+        if (typeof candidates[j] !== 'string' || !candidates[j].trim()) continue;
+        try {
+          var u = new URL(candidates[j], location.origin + SITE_BASE_BOOTSTRAP);
+          if (!u.username && !u.password && (u.protocol === 'https:' || (u.origin === location.origin && u.protocol === 'http:'))) return u.href;
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function buildProduct(row) {
+      var product = document.createElement('div');
+      product.className = 'pnl-product';
+      var art = document.createElement('div');
+      art.className = 'pnl-product-art';
+      var url = productImageUrl(row);
+      function unavailable() {
+        art.replaceChildren();
+        var label = document.createElement('span');
+        setText(label, 'Sin imagen');
+        art.appendChild(label);
+      }
+      if (url) {
+        var link = document.createElement('a');
+        link.href=url; link.target='_blank'; link.rel='noopener noreferrer';
+        link.style.cssText='width:100%;height:100%;display:block';
+        link.setAttribute('aria-label','Abrir imagen de ' + (row.product_name_snapshot || 'producto'));
+        var img=document.createElement('img');
+        img.alt=row.product_name_snapshot || 'Producto';
+        img.loading='lazy'; img.referrerPolicy='no-referrer';
+        img.addEventListener('error',unavailable,{once:true});
+        img.src=url;
+        link.appendChild(img); art.appendChild(link);
+      } else unavailable();
+      var copy=document.createElement('div');
+      copy.className='pnl-product-copy';
+      var title=document.createElement('div');
+      title.className='pnl-name';
+      setText(title,row.product_name_snapshot);
+      copy.appendChild(title);
+      var code=document.createElement('div'); code.className='pnl-login';
+      setText(code,row.product_code_snapshot); copy.appendChild(code);
+      if (row.details && row.details.epic_display_name) {
+        var epic=document.createElement('div'); epic.className='pnl-login';
+        setText(epic,'Epic: '+row.details.epic_display_name); copy.appendChild(epic);
+      }
+      if (row.fulfillment_status==='cancelled' && row.details && row.details.cancellation && row.details.cancellation.refund_amount != null) {
+        var refund=document.createElement('div'); refund.className='pnl-login';
+        setText(refund,'Reembolso: '+fmtPrice(row.details.cancellation.refund_amount,'GCOIN')); copy.appendChild(refund);
+      }
+      product.appendChild(art); product.appendChild(copy);
+      return product;
+    }
+
+    function canCancelOrder(row) {
+      return row.fulfillment_type==='manual_fortnite_gift' &&
+        row.order_status==='processing_benefits' &&
+        row.processing_status==='pending' &&
+        row.currency_code_snapshot==='GCOIN' &&
+        String(row.product_code_snapshot || '').indexOf('FORTNITE_SHOP_')===0 &&
+        ['pending','ready','processing'].indexOf(row.fulfillment_status)!==-1 &&
+        !row.processed_at;
+    }
+
+    function buildOrderActions(row) {
+      var wrap=document.createElement('div');
+      wrap.className='pnl-order-actions';
+      var next=buildActionButton(row);
+      if (next) wrap.appendChild(next);
+      if (canCancelOrder(row)) {
+        var btn=document.createElement('button');
+        btn.type='button'; btn.className='pnl-btn small cancel-order';
+        setText(btn,'Cancelar y reembolsar');
+        btn.addEventListener('click',function(){openActionModal(row,{to:'cancelled',label:'Cancelar y reembolsar',cls:'cancel-order'});});
+        wrap.appendChild(btn);
+      }
+      if (!wrap.childNodes.length) setText(wrap,'—');
+      return wrap;
+    }
+
     function buildActionButton(row) {
       var actionDef = ACTIONS_BY_STATUS[row.fulfillment_status];
       if (!actionDef) return null;
@@ -445,13 +551,7 @@
       tdUser.appendChild(loginDiv);
 
       var tdProduct = document.createElement('td');
-      var prodDiv = document.createElement('div');
-      setText(prodDiv, row.product_name_snapshot);
-      var prodCode = document.createElement('div');
-      prodCode.className = 'pnl-login';
-      setText(prodCode, row.product_code_snapshot);
-      tdProduct.appendChild(prodDiv);
-      tdProduct.appendChild(prodCode);
+      tdProduct.appendChild(buildProduct(row));
 
       var tdType = document.createElement('td');
       setText(tdType, TYPE_LABELS[row.fulfillment_type] || row.fulfillment_type);
@@ -485,9 +585,7 @@
       tdOrder.appendChild(orderSpan);
 
       var tdAction = document.createElement('td');
-      var btn = buildActionButton(row);
-      if (btn) tdAction.appendChild(btn);
-      else setText(tdAction, '');
+      tdAction.appendChild(buildOrderActions(row));
 
       [tdUser, tdProduct, tdType, tdStatus, tdDate, tdPrice, tdBenefit, tdNotes, tdOrder, tdAction]
         .forEach(function (td) { tr.appendChild(td); });
@@ -526,12 +624,12 @@
       top.appendChild(userWrap);
       top.appendChild(badge);
       card.appendChild(top);
+      card.appendChild(buildProduct(row));
 
       var grid = document.createElement('div');
       grid.className = 'pnl-grid';
 
       var fields = [
-        ['Producto', row.product_name_snapshot],
         ['Tipo', TYPE_LABELS[row.fulfillment_type] || row.fulfillment_type],
         ['Fecha', fmtFecha(row.created_at)],
         ['Precio', fmtPrice(row.unit_amount_minor_snapshot, row.currency_code_snapshot)],
@@ -561,8 +659,7 @@
 
       var actionsWrap = document.createElement('div');
       actionsWrap.className = 'pnl-actions';
-      var btn = buildActionButton(row);
-      if (btn) actionsWrap.appendChild(btn);
+      actionsWrap.appendChild(buildOrderActions(row));
       card.appendChild(actionsWrap);
 
       return card;
@@ -633,14 +730,14 @@
       }
 
       addLine('Usuario', userLabel(row) + (row.twitch_login ? (' (@' + row.twitch_login + ')') : ''));
-      addLine('Producto', row.product_name_snapshot);
+      modal.appendChild(buildProduct(row));
       addLine('Estado actual', STATUS_LABELS[row.fulfillment_status] || row.fulfillment_status);
       addLine('Nuevo estado', STATUS_LABELS[actionDef.to] || actionDef.to);
 
       var notesLabel = document.createElement('div');
       notesLabel.className = 'pnl-login';
       notesLabel.style.marginTop = '12px';
-      setText(notesLabel, 'Nota (opcional)');
+      setText(notesLabel, actionDef.to === 'cancelled' ? 'Motivo de cancelación (obligatorio)' : 'Nota (opcional)');
       modal.appendChild(notesLabel);
 
       var notesInput = document.createElement('textarea');
@@ -648,6 +745,19 @@
       notesInput.rows = 3;
       notesInput.maxLength = 1000;
       modal.appendChild(notesInput);
+
+      var cancelCheck = null;
+      if (actionDef.to === 'cancelled') {
+        addLine('Reembolso completo', fmtPrice(row.unit_amount_minor_snapshot,row.currency_code_snapshot));
+        var warning=document.createElement('div'); warning.className='pnl-modal-warn';
+        setText(warning,'Se cancelará el pedido y se devolverán los G-Coins al comprador. No se puede deshacer. No canceles un regalo que ya enviaste en Fortnite.');
+        modal.appendChild(warning);
+        var confirmLabel=document.createElement('label'); confirmLabel.className='pnl-cancel-confirm';
+        cancelCheck=document.createElement('input'); cancelCheck.type='checkbox';
+        confirmLabel.appendChild(cancelCheck);
+        confirmLabel.appendChild(document.createTextNode('Confirmo que el regalo todavía no se ha entregado en Fortnite.'));
+        modal.appendChild(confirmLabel);
+      }
 
       if (actionDef.to === 'fulfilled') {
         var warn = document.createElement('div');
@@ -666,7 +776,7 @@
       var cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.className = 'pnl-btn ghost';
-      setText(cancelBtn, 'Cancelar');
+      setText(cancelBtn, 'Volver');
       cancelBtn.addEventListener('click', function () {
         if (modalState.inFlight) return; // Cancelar deshabilitado mientras hay mutación en vuelo.
         closeActionModal();
@@ -675,8 +785,13 @@
       var confirmBtn = document.createElement('button');
       confirmBtn.type = 'button';
       confirmBtn.className = 'pnl-btn ' + actionDef.cls;
-      setText(confirmBtn, 'Confirmar');
+      setText(confirmBtn, actionDef.to === 'cancelled' ? 'Confirmar reembolso' : 'Confirmar');
       confirmBtn.addEventListener('click', function () {
+        if (actionDef.to === 'cancelled' && !modalState.attemptPayload) {
+          if (!notesInput.value.trim()) { errEl.textContent='Escribe el motivo de la cancelación.'; notesInput.focus(); return; }
+          if (!cancelCheck || !cancelCheck.checked) { errEl.textContent='Confirma que todavía no entregaste el regalo.'; return; }
+          cancelCheck.disabled=true;
+        }
         performAction(row, actionDef, notesInput.value, confirmBtn, errEl);
       });
 
@@ -762,12 +877,18 @@
       }
 
       try {
-        var res = await sbClient.rpc('admin_update_store_fulfillment_v2', {
-          p_fulfillment_id: payload.fulfillmentId,
-          p_to_status: payload.toStatus,
-          p_request_id: requestId,
-          p_admin_note: payload.note
-        });
+        var res = payload.toStatus === 'cancelled'
+          ? await sbClient.rpc('admin_cancel_fortnite_shop_order_v1', {
+              p_fulfillment_id: payload.fulfillmentId,
+              p_request_id: requestId,
+              p_admin_note: payload.note
+            })
+          : await sbClient.rpc('admin_update_store_fulfillment_v2', {
+              p_fulfillment_id: payload.fulfillmentId,
+              p_to_status: payload.toStatus,
+              p_request_id: requestId,
+              p_admin_note: payload.note
+            });
 
         if (res.error) {
           if (isTransportError(res.error)) {
@@ -789,9 +910,16 @@
 
         var data = res.data || {};
         modalState.inFlight = false; // resuelto con éxito -- ya se puede cerrar normalmente.
-        applyLocalUpdate(payload.fulfillmentId, data, payload.note);
-        showToast('Actualizado a "' + (STATUS_LABELS[data.fulfillment_status] || data.fulfillment_status) + '".', 'success');
-        closeActionModal();
+        if (payload.toStatus === 'cancelled') {
+          applyLocalUpdate(payload.fulfillmentId, data, payload.note);
+          showToast('Pedido cancelado. Reembolso: ' + fmtPrice(data.refund_amount,'GCOIN'), 'success');
+          closeActionModal();
+          await fetchPage(true);
+        } else {
+          applyLocalUpdate(payload.fulfillmentId, data, payload.note);
+          showToast('Actualizado a "' + (STATUS_LABELS[data.fulfillment_status] || data.fulfillment_status) + '".', 'success');
+          closeActionModal();
+        }
       } catch (e) {
         // Excepción real (no debería ocurrir con supabase-js v2, que
         // captura fallos de transporte internamente, pero se cubre por si
@@ -817,7 +945,7 @@
       }
       if (idx === -1) return;
 
-      if (data.fulfillment_status === 'fulfilled' && !state.includeFulfilled) {
+      if (['fulfilled','cancelled'].indexOf(data.fulfillment_status)!==-1 && !state.includeFulfilled) {
         state.rows.splice(idx, 1);
       } else {
         state.rows[idx].fulfillment_status = data.fulfillment_status;
