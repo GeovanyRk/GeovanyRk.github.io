@@ -2589,6 +2589,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 500,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 270,
+      "usuario": "JoseAngelYoon_Rk",
+      "premio": "500 Pavos",
+      "cantidad": 500,
+      "moneda": "pavos",
+      "evento": "Ruleta",
+      "fecha": "30/11/2026",
+      "creado": "2026-12-01T00:08:12.230Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 500,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
