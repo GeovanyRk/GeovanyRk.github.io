@@ -2574,6 +2574,21 @@
       "morvanna_withheld_amount": 100,
       "wallet_credit_amount": 400,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 269,
+      "usuario": "bonilla7u7",
+      "premio": "500 OW Coins",
+      "cantidad": 500,
+      "moneda": "owcoins",
+      "evento": "Ruleta",
+      "fecha": "30/11/2026",
+      "creado": "2026-12-01T00:07:10.818Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 500,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
