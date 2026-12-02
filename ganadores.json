@@ -2604,6 +2604,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 500,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 271,
+      "usuario": "jose_m05a",
+      "premio": "500 Pavos",
+      "cantidad": 500,
+      "moneda": "pavos",
+      "evento": "Ruleta Navidad",
+      "fecha": "1/12/2026",
+      "creado": "2026-12-02T01:17:24.226Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 500,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
