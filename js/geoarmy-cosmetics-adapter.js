@@ -81,7 +81,7 @@
   // ---------- Transporte REAL (contrato de Supabase) ----------
   var RPC_SESSION = 'geo_vip_my_appearance_v1';
   var VIEW_RANKING = 'geo_vip_ranking_v1';
-  var RANKING_COLUMNS = 'position,avatar_url,display_name,country_code,rank_code,rank_name,xp,appearance,is_salado';
+  var RANKING_COLUMNS = 'position,avatar_url,display_name,country_code,rank_code,rank_name,xp,appearance,is_salado,salado_label';
   var RANKING_LIMIT = 50;
 
   function unwrap(res) {
