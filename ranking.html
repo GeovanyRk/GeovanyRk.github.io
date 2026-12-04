@@ -19,7 +19,7 @@
   </script>
   <!-- Mi Geo Army: cuentas (Supabase Auth + Twitch) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="js/geoarmy-config.js?v=20261204-salado"></script>
+  <script src="js/geoarmy-config.js?v=20261204-salada"></script>
   <!-- Esta página sigue el estilo nuevo (V3), no el estilo viejo del resto del sitio -->
   <link rel="stylesheet" href="css/v3-theme.css"/>
 
@@ -935,8 +935,9 @@
       var tag = top ? 'div' : 'span';
       var name = '<' + tag + ' class="' + (top ? 'rk-top-name' : 'rk-row-name') + '">' + esc(row.display_name || 'Miembro') + p.cosSr + '</' + tag + '>';
       if (row.is_salado !== true) return name;
+      var label = row.salado_label === 'SALADA' ? 'SALADA' : 'SALADO';
       return '<div class="rk-salado-line' + (top ? ' rk-top-salado-line' : '') + '">' + name +
-        '<span class="rk-salado-tag" title="Miembro activo con menos de 3 victorias de azar registradas en los últimos 60 días. Distinción visual.">SALADO</span></div>';
+        '<span class="rk-salado-tag" title="Miembro activo con menos de 3 victorias de azar registradas en los últimos 60 días. Distinción visual.">' + label + '</span></div>';
     }
 
     function renderTop3(rows) {
