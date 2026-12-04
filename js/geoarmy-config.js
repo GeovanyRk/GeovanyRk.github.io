@@ -41,7 +41,7 @@ window.GEOARMY_COSMETICS_SIMULATION = false;
 // GEOARMY_COSMETICS_REV: revisión de los archivos de APARIENCIAS (catálogo, adaptador, hoja común dinámica y recursos de cada diseño).
 //   Es el ÚNICO número que hay que subir (+1) en cada publicación que añada o cambie una apariencia: así todos los visitantes piden
 //   archivos nuevos y coherentes entre sí. Cómo y cuándo: GUIA_ANADIR_UN_DISENO.md (sección «Versión y caché»).
-window.GEOARMY_COSMETICS_REV = 4;
+window.GEOARMY_COSMETICS_REV = 5;
 
 // ===== Misión diaria Plus de G-Coins (reclamo automático + tarjeta en Misiones) =====
 // APAGADA por defecto. Pásala a true SOLO cuando plus_daily_gcoin.sql esté instalado y verificado, la Edge Function
