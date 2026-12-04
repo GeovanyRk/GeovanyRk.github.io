@@ -2709,6 +2709,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 350,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 278,
+      "usuario": "ermichael94",
+      "premio": "100 Pavos",
+      "cantidad": 100,
+      "moneda": "pavos",
+      "evento": "Santa V.S. Grinch",
+      "fecha": "4/12/2026",
+      "creado": "2026-12-04T21:26:57.620Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 100,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
