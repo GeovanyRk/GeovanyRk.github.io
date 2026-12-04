@@ -19,7 +19,7 @@
   </script>
   <!-- Mi Geo Army: cuentas (Supabase Auth + Twitch) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="js/geoarmy-config.js"></script>
+  <script src="js/geoarmy-config.js?v=20261204-salado"></script>
   <!-- Esta página sigue el estilo nuevo (V3), no el estilo viejo del resto del sitio -->
   <link rel="stylesheet" href="css/v3-theme.css"/>
 
@@ -627,6 +627,13 @@
     .rk-top-1 .rk-top-fig::before, .rk-profile-shell[data-state="loading"] { animation: none; }
     .rk-row, .rk-row--elite, .rk-btn, .rk-missions-btn, .rk-ln-disc .rk-ladder-badge, .rk-bar-fill { transition: none; }
   }
+  /* SALADO: distinción visual, independiente del rango y los cosméticos. */
+  .rk-salado-line { display:flex; align-items:center; gap:6px; min-width:0; }
+  .rk-salado-line .rk-row-name, .rk-salado-line .rk-top-name { min-width:0; }
+  .rk-top-salado-line { justify-content:center; width:100%; }
+  .rk-top-salado-line .rk-top-name { padding:0; }
+  .rk-salado-tag { display:inline-block; flex:none; box-sizing:border-box; padding:2px 7px; border:1px solid #65A30D; border-radius:4px; background:#19290C; color:#A3E635; font:700 10px/1.2 var(--rk-ff-body); letter-spacing:.25px; white-space:nowrap; box-shadow:0 0 5px rgba(101,163,13,.28); }
+  @media (max-width:600px) { .rk-salado-line { gap:4px; } .rk-salado-tag { padding:1px 4px; font-size:9px; } }
   </style>
   <!-- Cosméticos (marco VIP) + ajuste móvil aprobado de las filas del ranking. Después del <style> para poder afinarlo.
        Se pide SIN bloquear la página (media="print" y se activa al cargar): si el servidor tarda o no responde, el ranking se dibuja igual. -->
@@ -924,6 +931,14 @@
       return { avatar: avatar, flag: flag, badge: badge, rankNameTxt: rankNameTxt, cosCls: cos.cls, cosFrame: cos.frame, cosSr: cos.sr };
     }
 
+    function saladoName(row, p, top) {
+      var tag = top ? 'div' : 'span';
+      var name = '<' + tag + ' class="' + (top ? 'rk-top-name' : 'rk-row-name') + '">' + esc(row.display_name || 'Miembro') + p.cosSr + '</' + tag + '>';
+      if (row.is_salado !== true) return name;
+      return '<div class="rk-salado-line' + (top ? ' rk-top-salado-line' : '') + '">' + name +
+        '<span class="rk-salado-tag" title="Miembro activo con menos de 3 victorias de azar registradas en los últimos 60 días. Distinción visual.">SALADO</span></div>';
+    }
+
     function renderTop3(rows) {
       var el = document.getElementById('rkTop3');
       if (!el) return;
@@ -938,7 +953,7 @@
               '<div class="rk-top-medal"><span class="rk-top-hash">#</span>' + esc(pos) + '</div>' +
             '</div>' +
             p.badge +
-            '<div class="rk-top-name">' + esc(row.display_name || 'Miembro') + p.cosSr + '</div>' +
+            saladoName(row, p, true) +
             '<div class="rk-top-rankname">' + p.rankNameTxt + '</div>' +
             '<div class="rk-top-xp">' + Number(row.xp || 0).toLocaleString() + ' XP</div>' +
             '<div class="rk-top-ped" aria-hidden="true"><span class="rk-top-pednum">' + esc(pos) + '</span></div>' +
@@ -962,7 +977,7 @@
             '<div class="rk-row-pos">#' + esc(row.position) + '</div>' +
             '<span class="rk-row-ava">' + p.avatar + p.flag + p.cosFrame + '</span>' + p.badge +
             '<div class="rk-row-id">' +
-              '<span class="rk-row-name">' + esc(row.display_name || 'Miembro') + p.cosSr + '</span>' +
+              saladoName(row, p, false) +
               '<span class="rk-row-rankname">' + p.rankNameTxt + '</span>' +
             '</div>' +
             '<div class="rk-row-xp">' + Number(row.xp || 0).toLocaleString() + ' XP</div>' +
