@@ -10,7 +10,7 @@
         Respuesta:  { "appearance": "vip_violet_silver" }   o   { "appearance": null }
    2) RANKING CON APARIENCIA
         Vista pública de solo lectura:  geo_vip_ranking_v1   (funciona con y sin sesión)
-        Columnas:  position, avatar_url, display_name, country_code, rank_code, rank_name, xp, appearance
+        Columnas:  position, avatar_url, display_name, country_code, rank_code, rank_name, xp, appearance, is_salado
         Se consulta ordenando por position ascendente y limitando a 50 filas. La apariencia viene junto a SU fila en UNA sola
         respuesta; no se devuelve ni se usa ningún id interno; el frontend nunca empareja por nombre, posición ni índice.
    Cualquier error, tiempo agotado, respuesta inválida, vista vacía o código desconocido → apariencia normal; el ranking usa su
@@ -81,7 +81,7 @@
   // ---------- Transporte REAL (contrato de Supabase) ----------
   var RPC_SESSION = 'geo_vip_my_appearance_v1';
   var VIEW_RANKING = 'geo_vip_ranking_v1';
-  var RANKING_COLUMNS = 'position,avatar_url,display_name,country_code,rank_code,rank_name,xp,appearance';
+  var RANKING_COLUMNS = 'position,avatar_url,display_name,country_code,rank_code,rank_name,xp,appearance,is_salado';
   var RANKING_LIMIT = 50;
 
   function unwrap(res) {
