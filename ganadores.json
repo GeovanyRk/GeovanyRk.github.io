@@ -2694,6 +2694,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 300,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 277,
+      "usuario": "elkid_rd36",
+      "premio": "350 Pavos",
+      "cantidad": 350,
+      "moneda": "pavos",
+      "evento": "Santa V.S. Grinch",
+      "fecha": "4/12/2026",
+      "creado": "2026-12-04T21:24:36.663Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 350,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
