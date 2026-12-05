@@ -4,6 +4,7 @@
   <script defer src="js/geoarmy-season.js?v=20261201"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="preload" as="image" href="assets/navidad/planeta-santa-fase-01.webp" fetchpriority="high"/>
   <title>GeoArmy — Comunidad de Geovannyrk</title>
   <link rel="icon" type="image/png" href="logo.png?v=20261204"/>
   <link rel="apple-touch-icon" href="logo.png?v=20261204"/>
@@ -120,8 +121,7 @@
       object-fit:contain;
       filter:none;
     }
-    /* Navidad: marco proporcional independiente para arte y futuros pines.
-       Solo se activa al cargar correctamente el planeta navideño. */
+    /* Navidad: marco proporcional independiente para arte y pines. */
     .v3-world-slide-02 .ga-santa-world{
       width:min(480px, 33vw);
       max-width:100%;
@@ -504,27 +504,28 @@
         </div>
         </div>
 
-        <!-- Mundo 02: se abre visualmente el 3 de noviembre de 2026 a las 7 PM ET
-             (después del cambio a horario estándar, UTC-05:00). El servidor
-             mantiene independiente el control de compras, misiones y premios. -->
+        <!-- Mundo 02: Navidad activa. El HTML inicial ya contiene el taller;
+             el servidor conserva el control independiente de premios y actividades. -->
         <div class="v3-world-slide v3-world-slide-02">
-          <div class="v3-world-locked world-02-coming-soon" data-reveal
-               data-unlock-iso="2026-11-03T19:00:00-05:00"
-               id="wlOnePieceWorld" aria-label="Mundo 02 — Próximamente">
-            <img src="world-02-proximamente.png"
-                 alt="Mundo 02 — Próximamente · Transmisión bloqueada"
-                 class="v3-world-planet-img world-02-teaser"
-                 loading="lazy"/>
-            <a id="wlOnePieceOpen" class="world-02-open" href="onepiece.html"
-               aria-label="Entrar al Mundo 02 de One Piece" tabindex="-1" hidden>
-              <img src="assets/onepiece/planeta-diez-islas-720.webp"
-                   alt="Mapa del mundo One Piece con las diez islas" loading="lazy"/>
-              <span class="world-02-open-title">MUNDO 02 · ONE PIECE</span>
-              <span class="world-02-open-sub">Explorar el mundo pirata →</span>
-            </a>
+          <div class="world-02-coming-soon ga-santa-world is-unlocked" data-reveal
+               id="wlOnePieceWorld" aria-label="Mundo 02 — El Taller de Santa">
+            <span class="ga-santa-art" id="gaSantaArt">
+              <img src="assets/navidad/planeta-santa-fase-01.webp"
+                   alt="El Taller de Santa: fábrica navideña de juguetes" width="720" height="600" loading="eager" fetchpriority="high"/>
+              <a class="ga-santa-tree-pin" href="navidad-arbol.html" aria-label="Árbol de Navidad"><img class="ga-santa-pin-art" src="assets/navidad/pin-arbol-navidad.webp" alt="" /><span class="ga-santa-pin-label">ÁRBOL DE NAVIDAD</span></a>
+              <a class="ga-santa-tree-pin ga-santa-workshop-pin" href="navidad-taller.html" aria-label="Entrar al Taller de Santa"><span class="ga-santa-pin-icon" aria-hidden="true">🛠️</span><span class="ga-santa-pin-label">TALLER DE SANTA</span></a>
+              <a class="ga-santa-tree-pin ga-santa-post-pin" href="navidad-cartas.html" aria-label="Oficina de Correos de Santa"><span class="ga-santa-pin-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="4" y="9" width="28" height="19" rx="3" fill="#e8d2a7" stroke="#b98a50"/><path d="M5 10l13 11 13-11M5 27l9-9m17 9-9-9" stroke="#a67440" stroke-width="1.5"/><circle cx="18" cy="21" r="4" fill="#a3342d" stroke="#dc8b6d"/></svg></span><span class="ga-santa-pin-label">OFICINA DE CORREOS</span></a>
+              <a class="ga-santa-tree-pin ga-santa-list-pin" href="navidad-lista.html" aria-label="La Lista de Santa"><span class="ga-santa-pin-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="8" y="4" width="21" height="28" rx="3" fill="#ecd6aa" stroke="#bb9156"/><path d="M13 10h10M13 15h10M13 20h7" stroke="#9b7047" stroke-width="1.5"/><circle cx="25" cy="26" r="6" fill="#a3342d" stroke="#e9b58e"/><path d="m22 26 2 2 4-5" stroke="#f7dfb7" stroke-width="1.5"/></svg></span><span class="ga-santa-pin-label">LISTA DE SANTA</span></a>
+              <a class="ga-santa-tree-pin ga-santa-travel-pin" href="navidad-viaje.html" aria-label="Viaje de Santa"><span class="ga-santa-pin-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><path d="M4 26h19c6 0 9-4 9-8M8 22l-3-9h7l3 5h10l2-7h5l-2 11H8Z" fill="#a83b32" stroke="#e9c184" stroke-width="1.7" stroke-linejoin="round"/><path d="m12 13 1-6h9l2 8" fill="#f0d8aa" stroke="#cc9f59"/><path d="M17 7v8M13 10h10M9 23v3m14-3v3" stroke="#d5ac68" stroke-width="1.5"/></svg></span><span class="ga-santa-pin-label">VIAJE DE SANTA</span></a>
+              <a class="ga-santa-tree-pin ga-santa-regalo-pin" href="navidad-regalo.html" aria-label="Mi regalo de Navidad"><span class="ga-santa-pin-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none"><rect x="6" y="15" width="24" height="17" rx="2" fill="#a43b36" stroke="#e9bd75" stroke-width="1.5"/><rect x="4" y="11" width="28" height="6" rx="1.5" fill="#c44b3b" stroke="#f2cd8b"/><path d="M18 11v21M18 11C7 11 7 2 12 4c3 1 6 7 6 7Zm0 0c11 0 11-9 6-7-3 1-6 7-6 7Z" stroke="#e9bd75" stroke-width="2"/></svg></span><span class="ga-santa-pin-label">MI REGALO</span></a>
+            </span>
+            <div id="wlOnePieceOpen" class="world-02-open" style="cursor:default">
+              <span class="world-02-open-title">MUNDO 02 · EL TALLER DE SANTA</span>
+              <span class="world-02-open-sub">Explora las seis actividades de Navidad</span>
+            </div>
           </div>
         </div>
-
+        <script>window.__gaSantaMounted = true;</script>
 
         <!-- Mundo 03: bloqueado, próximo evento (decorativo por ahora) -->
         <div class="v3-world-slide v3-world-slide-03">
@@ -737,34 +738,6 @@
     <small class="ga-guide-disclaimer">Respuestas generadas por IA. No compartas contraseñas ni datos privados.</small>
   </section>
 
-  <script>
-  /* Mundo 02: cambio visual automático y seguro; sin escrituras ni premios.
-     Date.parse con UTC-05:00 evita el error por cambio de horario de EE. UU. */
-  (function () {
-    'use strict';
-    var world = document.getElementById('wlOnePieceWorld');
-    var link = document.getElementById('wlOnePieceOpen');
-    if (!world || !link) return;
-    var unlockAt = Date.parse(world.getAttribute('data-unlock-iso'));
-    if (!Number.isFinite(unlockAt)) return;
-    var timer = null;
-    function update() {
-      var opened = Date.now() >= unlockAt;
-      world.classList.toggle('is-unlocked', opened);
-      world.classList.toggle('v3-world-locked', !opened);
-      world.setAttribute('aria-label', opened ? 'Mundo 02 — One Piece disponible' : 'Mundo 02 — Próximamente');
-      link.hidden = !opened;
-      link.tabIndex = opened ? 0 : -1;
-      if (opened && timer !== null) {
-        clearInterval(timer);
-        timer = null;
-      }
-    }
-    update();
-    if (!world.classList.contains('is-unlocked')) timer = setInterval(update, 1000);
-    document.addEventListener('visibilitychange', update);
-  })();
-  </script>
 
   <script src="js/premium.js"></script>
   <script src="js/geoarmy-config.js"></script>
