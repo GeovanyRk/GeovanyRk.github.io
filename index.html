@@ -60,6 +60,25 @@
       }
     }
 
+    /* La Arena: evento finalizado, pin sin enlace ni acciones. */
+    .v3-planet-nav a.svv-pin[aria-disabled="true"] .svv-pin-icon{
+      position:relative; transform:none; box-shadow:none;
+    }
+    .svv-pin[aria-disabled="true"] .svv-pin-vs{
+      filter:grayscale(.85) brightness(.65);
+    }
+    .v3-planet-nav a.svv-pin[aria-disabled="true"] .v3-marker-label{
+      opacity:1; transform:none; text-align:center;
+      color:#e0e5ef; border-color:#8390a380; background:#111827ef;
+    }
+    .svv-pin-closed-label{display:block;font-size:8px;letter-spacing:.06em;color:#f4cf87;}
+    .svv-pin-lock{
+      position:absolute; right:0; bottom:3px; display:grid; place-items:center;
+      width:25px; height:25px; border-radius:50%; color:#f4cf87;
+      background:#101827; border:1px solid #f4cf87; box-shadow:0 2px 8px #0009;
+    }
+    @media(max-width:560px){.svv-pin-lock{width:22px;height:22px;}}
+    
     /* Mundo 02: el teaser solo se sustituye al llegar el 3 nov 2026, 19:00 ET.
        La apertura económica REAL sigue controlada por Supabase. */
     .v3-world-slide-02 .world-02-coming-soon{
@@ -333,7 +352,6 @@
       <a href="tienda.html">Tienda</a>
       <a href="ganadores.html">Ganadores</a>
       <a href="puntos.html">Puntos</a>
-      <a href="/streamer-vs-viewer/">Streamer vs Viewer</a>
     </div>
 
     <!-- Tabs de navegación para móvil -->
@@ -441,12 +459,13 @@
                Alcancía (proyecto cancelado), misma posición --mx/--my y mismo
                tamaño que el resto de pines. El VS es la imagen aportada por el
                organizador (assets/streamer-vs-viewer/vs-pin.webp), estilizada en el bloque <style> de arriba
-               (.svv-pin). Navega a /streamer-vs-viewer/. alcancia.html y su
+               (.svv-pin). Evento finalizado: el pin no navega. alcancia.html y su
                backend no se tocan, solo deja de estar enlazada desde aquí. -->
-          <a href="/streamer-vs-viewer/" class="svv-pin" style="--mx:34.5%; --my:67.0%;" aria-label="Streamer vs Viewer">
-            <span class="v3-marker-label">Streamer vs Viewer</span>
+          <a class="svv-pin" style="--mx:34.5%; --my:67.0%;" role="link" aria-disabled="true" aria-label="Streamer vs Viewer: evento finalizado, no disponible">
+            <span class="v3-marker-label">Streamer vs Viewer<span class="svv-pin-closed-label">No disponible</span></span>
             <span class="v3-marker-icon svv-pin-icon">
               <img class="svv-pin-vs" src="assets/streamer-vs-viewer/vs-pin.webp" alt="" width="340" height="300" decoding="async"/>
+              <span class="svv-pin-lock" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></span>
             </span>
             <span class="v3-marker-stem"></span>
             <span class="v3-marker-ring"></span>
