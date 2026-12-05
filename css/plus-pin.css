@@ -110,3 +110,35 @@
 }
 
 .v3-planet-nav a.ga-plus-pin[hidden] { display: none !important; }
+
+/* Emblema esmeralda: imagen WebP única, sin GIF ni animaciones de sombras. */
+.v3-planet-nav #gaPlusPin { transform: translate(-50%, -75%); }
+.v3-planet-nav #gaPlusPin .ga-plus-pin__gem {
+  width: 112px; height: 110px; border: 0 !important; border-radius: 0;
+  background: none !important; box-shadow: none; animation: none; overflow: visible;
+  transition: none;
+}
+.v3-planet-nav #gaPlusPin:hover .ga-plus-pin__gem,
+.v3-planet-nav #gaPlusPin:focus-visible .ga-plus-pin__gem { transform: none; box-shadow: none; }
+.v3-planet-nav #gaPlusPin .ga-plus-pin__art {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  -webkit-mask-image: none; mask-image: none; pointer-events: none;
+  transform-origin: center; opacity: .92;
+}
+.v3-planet-nav #gaPlusPin[data-plus="open"] .ga-plus-pin__art {
+  animation: gaPlusEmeraldGlow 3.8s ease-in-out infinite;
+}
+@keyframes gaPlusEmeraldGlow {
+  0%, 100% { opacity: .82; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.025); }
+}
+.v3-planet-nav #gaPlusPin[data-plus="locked"] .ga-plus-pin__art { opacity: .7; }
+.v3-planet-nav #gaPlusPin[data-plus="unverified"] .ga-plus-pin__art { opacity: .8; }
+.v3-planet-nav #gaPlusPin .ga-plus-pin__lock { z-index: 2; right: 0; bottom: 8%; }
+.v3-planet-nav #gaPlusPin[data-plus="unverified"] .ga-plus-pin__gem::after { right: 0; bottom: 8%; z-index: 2; }
+@media (max-width:560px) {
+  .v3-planet-nav #gaPlusPin .ga-plus-pin__gem { width: 76px; height: 75px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .v3-planet-nav #gaPlusPin[data-plus="open"] .ga-plus-pin__art { animation: none; opacity: 1; }
+}
