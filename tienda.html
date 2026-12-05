@@ -131,108 +131,6 @@
     }
     .ti-line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); }
 
-    /* ---------- COMPRAR G-COINS (Square Payment Links, acreditación manual) ----------
-       Sección puramente visual/estática: 5 paquetes fijos con botón <a> a un
-       Payment Link público de Square (target=_blank, sin selector de cantidad,
-       sin precio personalizado, sin SDK/API/claves de Square ni JS de pagos).
-       No lee ni escribe tiSaldoValor/saldo, no llama a ningún endpoint de
-       tienda-server, no toca el catálogo ni la lógica de canje. */
-    .ti-comprar { position: relative; z-index: 2; max-width: 1140px; margin: 3.2rem auto 0; padding: 0 1.5rem; }
-    .ti-comprar-sub { text-align: center; color: var(--text2); font-size: .9rem; max-width: 560px; margin: 0 auto 1.8rem; line-height: 1.6; }
-    .ti-comprar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
-    .ti-comprar-card {
-      position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; gap: 8px;
-      background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
-      border: 1px solid rgba(255,210,63,.28);
-      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
-      padding: 1.4rem 1rem 1.2rem;
-      box-shadow: 0 20px 40px -28px rgba(255,210,63,.3);
-      transition: transform .35s var(--ease), box-shadow .35s var(--ease);
-    }
-    .ti-comprar-card:hover { transform: translateY(-4px); }
-    .ti-comprar-coin { width: 36px; height: 36px; filter: drop-shadow(0 0 12px rgba(255,210,63,.5)); }
-    .ti-comprar-cantidad { font-family: 'Space Grotesk', sans-serif; font-weight: 800; font-size: 1.15rem; color: #fff; text-align: center; }
-    .ti-comprar-cantidad span { display: block; font-size: .7rem; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
-    .ti-comprar-precio { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.4rem; color: #ffd23f; text-shadow: 0 0 14px rgba(255,210,63,.35); }
-    .ti-comprar-btn {
-      position: relative; overflow: hidden; isolation: isolate;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-family: 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: .01em; font-size: .92rem;
-      border: none; border-radius: var(--radius-sm);
-      width: 100%; padding: 11px 14px; margin-top: 4px; cursor: pointer; color: #fff; text-decoration: none;
-      background: linear-gradient(135deg, var(--accent), #3aa0ff);
-      transition: opacity .2s, transform .35s var(--ease), box-shadow .35s var(--ease);
-      box-shadow: 0 10px 26px -12px rgba(58,160,255,.5);
-    }
-    .ti-comprar-btn::before {
-      content: ""; position: absolute; inset: 0; z-index: -1;
-      background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.3) 50%, transparent 70%);
-      transform: translateX(-120%); transition: transform .7s var(--ease);
-    }
-    .ti-comprar-btn:hover { transform: translateY(-2px); }
-    .ti-comprar-btn:hover::before { transform: translateX(120%); }
-    .ti-comprar-avisos { max-width: 640px; margin: 1.6rem auto 0; text-align: center; }
-    .ti-comprar-aviso { color: var(--text2); font-size: .85rem; line-height: 1.6; margin: 0 0 6px; }
-    .ti-comprar-seguro { color: var(--text3); font-size: .78rem; margin: 0; }
-
-    /* Estado temporal de compra de G-Coins.
-       Los links originales se conservan en data-payment-url y solo se
-       restauran cuando GCOIN_PAYMENT_LINKS_ENABLED = true. */
-    .ti-comprar-lock-banner {
-      max-width: 720px;
-      margin: 0 auto 1.35rem;
-      padding: 14px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 11px;
-      text-align: left;
-      border: 1px solid rgba(255,180,84,.34);
-      background: rgba(255,180,84,.07);
-      border-radius: 14px;
-      color: #ffd8a6;
-    }
-    .ti-comprar-lock-banner strong {
-      display: block;
-      color: #fff;
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: .95rem;
-      margin-bottom: 2px;
-    }
-    .ti-comprar-lock-banner span:last-child {
-      display: block;
-      color: var(--text2);
-      font-size: .82rem;
-      line-height: 1.45;
-    }
-    .ti-comprar-lock-icon { font-size: 1.25rem; flex-shrink: 0; }
-
-    .ti-comprar[data-payments-enabled="false"] .ti-comprar-card {
-      opacity: .72;
-      filter: saturate(.48);
-      border-color: rgba(255,255,255,.10);
-      box-shadow: none;
-    }
-    .ti-comprar[data-payments-enabled="false"] .ti-comprar-card:hover {
-      transform: none;
-    }
-    .ti-comprar .ti-comprar-btn.is-disabled {
-      pointer-events: none;
-      cursor: not-allowed;
-      background: rgba(255,255,255,.09);
-      color: rgba(255,255,255,.68);
-      box-shadow: none;
-      opacity: 1;
-    }
-    .ti-comprar .ti-comprar-btn.is-disabled::before { display: none; }
-    .ti-comprar .ti-comprar-btn.is-disabled:hover { transform: none; }
-    @media (max-width: 560px) {
-      .ti-comprar-grid { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width: 400px) {
-      .ti-comprar-grid { grid-template-columns: 1fr; }
-    }
-
     /* ---------- DESTACADOS ---------- */
     .ti-featured { position: relative; z-index: 2; max-width: 1140px; margin: 3.2rem auto 0; padding: 0 1.5rem; }
     .ti-featured-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.2rem; }
@@ -1467,62 +1365,6 @@
   <div id="shopTabClassic" class="shop-tab-panel" role="tabpanel"
        aria-labelledby="shopTabBtnClassic" hidden>
 
-  <!-- COMPRAR G-COINS: temporalmente pausado.
-       Los enlaces de Square se conservan en data-payment-url, pero NO son
-       navegables mientras GCOIN_PAYMENT_LINKS_ENABLED = false. Esto no toca
-       el saldo GCOIN, /api/canjear, Supabase ni el resto de la tienda. -->
-  <section class="ti-comprar" id="tiComprarGcoins" data-payments-enabled="false">
-    <div class="ti-section-title"><span class="ti-line"></span>Comprar G-Coins<span class="ti-line"></span></div>
-
-    <div id="tiComprarLockBanner" class="ti-comprar-lock-banner">
-      <span class="ti-comprar-lock-icon" aria-hidden="true">🔒</span>
-      <div>
-        <strong>Compras de G-Coins temporalmente bloqueadas</strong>
-        <span>Solo está pausada la compra de nuevos G-Coins. Puedes seguir usando tu saldo actual en la tienda.</span>
-      </div>
-    </div>
-
-    <p id="tiComprarSub" class="ti-comprar-sub">Estamos restaurando el método de pago. Los paquetes volverán a estar disponibles en cuanto se reactive.</p>
-
-    <div class="ti-comprar-grid">
-      <div class="ti-comprar-card">
-        <img src="gcoin-icon.png" class="ti-comprar-coin" alt="G-coin"/>
-        <div class="ti-comprar-cantidad">1,800 <span>G-Coins</span></div>
-        <div class="ti-comprar-precio">$5</div>
-        <a class="ti-comprar-btn is-disabled" data-payment-url="https://square.link/u/JFqxuMiT" aria-disabled="true" tabindex="-1">🔒 Bloqueado</a>
-      </div>
-      <div class="ti-comprar-card">
-        <img src="gcoin-icon.png" class="ti-comprar-coin" alt="G-coin"/>
-        <div class="ti-comprar-cantidad">3,750 <span>G-Coins</span></div>
-        <div class="ti-comprar-precio">$10</div>
-        <a class="ti-comprar-btn is-disabled" data-payment-url="https://square.link/u/0SlHiuHd" aria-disabled="true" tabindex="-1">🔒 Bloqueado</a>
-      </div>
-      <div class="ti-comprar-card">
-        <img src="gcoin-icon.png" class="ti-comprar-coin" alt="G-coin"/>
-        <div class="ti-comprar-cantidad">7,500 <span>G-Coins</span></div>
-        <div class="ti-comprar-precio">$20</div>
-        <a class="ti-comprar-btn is-disabled" data-payment-url="https://square.link/u/sASLLECJ" aria-disabled="true" tabindex="-1">🔒 Bloqueado</a>
-      </div>
-      <div class="ti-comprar-card">
-        <img src="gcoin-icon.png" class="ti-comprar-coin" alt="G-coin"/>
-        <div class="ti-comprar-cantidad">18,750 <span>G-Coins</span></div>
-        <div class="ti-comprar-precio">$50</div>
-        <a class="ti-comprar-btn is-disabled" data-payment-url="https://square.link/u/Oou5LtP1" aria-disabled="true" tabindex="-1">🔒 Bloqueado</a>
-      </div>
-      <div class="ti-comprar-card">
-        <img src="gcoin-icon.png" class="ti-comprar-coin" alt="G-coin"/>
-        <div class="ti-comprar-cantidad">37,500 <span>G-Coins</span></div>
-        <div class="ti-comprar-precio">$100</div>
-        <a class="ti-comprar-btn is-disabled" data-payment-url="https://square.link/u/JBAkg248" aria-disabled="true" tabindex="-1">🔒 Bloqueado</a>
-      </div>
-    </div>
-
-    <div class="ti-comprar-avisos">
-      <p id="tiComprarAviso" class="ti-comprar-aviso">⚠️ No realices pagos mediante enlaces anteriores mientras aparezca este aviso.</p>
-      <p id="tiComprarSeguro" class="ti-comprar-seguro">Los paquetes y precios se mantienen visibles solo como referencia.</p>
-    </div>
-  </section>
-
   <!-- Destacados: vitrina editorial de los productos marcados como populares.
        Se oculta sola (hidden) si el catálogo no trae ninguno -- ver
        renderFeatured() más abajo. No usa botón de canje propio: cada
@@ -1576,11 +1418,6 @@
     // Debe coincidir exactamente con un Redirect URI registrado en tu app de Twitch
     const TWITCH_CLIENT_ID = "3spb0xbi38qc8ng1zwcoz5081lp524";
     const REDIRECT_URI = window.location.origin + window.location.pathname;
-
-    // INTERRUPTOR TEMPORAL — compra de G-Coins por links externos.
-    // false = paquetes visibles pero bloqueados / sin enlace navegable.
-    // true  = restaura automáticamente los links y botones "Comprar".
-    const GCOIN_PAYMENT_LINKS_ENABLED = false;
 
     // Fortnite Shop dinámica.
     // NO inventamos valores personales: completa estos datos cuando correspondan.
@@ -2136,61 +1973,6 @@
         status.textContent = 'La tienda de Fortnite no pudo cargarse en este momento. El resto de Geo Army sigue disponible.';
         status.classList.add('show');
       }
-    }
-
-    function aplicarEstadoCompraGcoins() {
-      const section = $('tiComprarGcoins');
-      if (!section) return;
-
-      const habilitado = GCOIN_PAYMENT_LINKS_ENABLED === true;
-      section.dataset.paymentsEnabled = habilitado ? 'true' : 'false';
-
-      const banner = $('tiComprarLockBanner');
-      const sub = $('tiComprarSub');
-      const aviso = $('tiComprarAviso');
-      const seguro = $('tiComprarSeguro');
-
-      if (banner) banner.hidden = habilitado;
-
-      if (sub) {
-        sub.textContent = habilitado
-          ? 'Compra G-Coins directamente con tarjeta. El pago se procesa fuera de Geo Army, en Square.'
-          : 'Estamos restaurando el método de pago. Los paquetes volverán a estar disponibles en cuanto se reactive.';
-      }
-
-      if (aviso) {
-        aviso.textContent = habilitado
-          ? '⚠️ Ingresa correctamente tu Twitch username durante el pago. Los G-Coins se acreditan después de verificar el pago.'
-          : '⚠️ No realices pagos mediante enlaces anteriores mientras aparezca este aviso.';
-      }
-
-      if (seguro) {
-        seguro.textContent = habilitado
-          ? '🔒 Pago seguro procesado por Square.'
-          : 'Los paquetes y precios se mantienen visibles solo como referencia.';
-      }
-
-      section.querySelectorAll('.ti-comprar-btn[data-payment-url]').forEach((btn) => {
-        const url = btn.dataset.paymentUrl;
-
-        if (habilitado) {
-          btn.href = url;
-          btn.target = '_blank';
-          btn.rel = 'noopener noreferrer';
-          btn.textContent = 'Comprar';
-          btn.classList.remove('is-disabled');
-          btn.removeAttribute('aria-disabled');
-          btn.removeAttribute('tabindex');
-        } else {
-          btn.removeAttribute('href');
-          btn.removeAttribute('target');
-          btn.removeAttribute('rel');
-          btn.textContent = '🔒 Bloqueado';
-          btn.classList.add('is-disabled');
-          btn.setAttribute('aria-disabled', 'true');
-          btn.setAttribute('tabindex', '-1');
-        }
-      });
     }
 
     function authHeaders() {
@@ -2867,7 +2649,6 @@
     configurarResenasFortnite();
 
     async function init() {
-      aplicarEstadoCompraGcoins();
       configurarPestanasTienda();
       configurarFortniteIdentidad();
       cargarFortniteShop();
