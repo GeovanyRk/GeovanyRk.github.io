@@ -177,7 +177,7 @@
   #mgtPanel-billetera .mgt-wal-top { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
   #mgtPanel-billetera #gcoins { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "big" "sub" "btn"; }
   #mgtPanel-billetera #gcoins .v3-now-btn { justify-self: start; margin-top: 14px; padding-left: 28px; padding-right: 28px; }
-  #mgtPanel-billetera #mgWalletGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #mgtPanel-billetera #mgWalletGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container mgp (min-width: 900px) {
   #mgtPanel-billetera #gcoins { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head head" "big btn" "sub btn"; }
