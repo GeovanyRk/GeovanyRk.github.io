@@ -86,3 +86,8 @@
 .v3-world-slide-03 .m3f-entry--locked { cursor: default; }
 .v3-world-slide-03 .m3f-entry--locked .m3f-name { font-size: clamp(16px, 2.1vw, 24px); letter-spacing: .10em; text-indent: .10em; }
 .v3-world-slide-03 .m3f-entry--locked .m3f-status { margin-top: 7px; font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 500; letter-spacing: .14em; color: #b9c8e2; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+
+/* OWNER access appears only after role and protected preview readiness checks. */
+.v3-world-slide-03 .m3f-owner-enter { margin-top: 12px; padding: 9px 15px; border: 1px solid #eac477; border-radius: 8px; background: rgba(19,22,42,.9); color: #ffe1a0; font-family: 'Orbitron',sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em; cursor: pointer; }
+.v3-world-slide-03 .m3f-owner-enter:focus-visible { outline: 2px solid #ffdf8e; outline-offset: 4px; }
+.v3-world-slide-03 .m3f-owner-enter:disabled { opacity: .6; cursor: wait; }
