@@ -554,7 +554,7 @@
       label.textContent='Infinite S1 · Pendiente de sincronización';
     }
     const fine=document.getElementById('m3fFine');
-    if(fine)fine.textContent+=' · Acceso privado OWNER. Vinculación por nombre sin verificar; las lecturas son temporales.';
+    if(fine)fine.textContent+=' · Vinculación por nombre sin verificar; las lecturas son temporales.';
   });
 })();
 ;
@@ -946,7 +946,7 @@
     renderHero(v); renderBanner(v); renderMeta(v); renderControls(v); renderResults(v);
     fill($('m3fHsRules'), STATIC_RULES.map(function (l) { return el('li', { text: l }); }));
     $('m3fHsFine').textContent = (v.h && v.h.synthetic || (!v.h && isSynthetic(v)) ? 'Todos los datos de esta página son sintéticos (TEST): las temporadas, fechas y cifras no existen ni corresponden a ninguna cuenta real. ' : '')
-      + 'Solo se usan estadísticas que proporciona Fortnite-API.com (victorias, eliminaciones, partidas, muertes, K/D, % de victorias y tiempo jugado) y el registro propio de GEO ARMY. No hay recompensas, XP ni monedas asociadas.';
+      + 'Solo se usan estadísticas que proporciona Fortnite-API.com (victorias, eliminaciones, partidas, muertes, K/D, % de victorias y tiempo jugado) sin archivo histórico permanente por ahora. No hay recompensas, XP ni monedas asociadas.';
     document.dispatchEvent(new CustomEvent('m3f:history-updated'));
   }
 

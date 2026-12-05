@@ -487,7 +487,7 @@
       label.textContent='Infinite S1 · Pendiente de sincronización';
     }
     const fine=document.getElementById('m3fFine');
-    if(fine)fine.textContent+=' · Acceso privado OWNER. Vinculación por nombre sin verificar; las lecturas son temporales.';
+    if(fine)fine.textContent+=' · Vinculación por nombre sin verificar; las lecturas son temporales.';
   });
 })();
 ;

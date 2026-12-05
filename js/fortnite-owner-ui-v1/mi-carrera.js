@@ -211,7 +211,7 @@
       label.textContent='Infinite S1 · Pendiente de sincronización';
     }
     const fine=document.getElementById('m3fFine');
-    if(fine)fine.textContent+=' · Acceso privado OWNER. Vinculación por nombre sin verificar; las lecturas son temporales.';
+    if(fine)fine.textContent+=' · Vinculación informativa por nombre, sin verificar. Las lecturas son temporales y el vínculo puede caducar tras 24 h sin actividad o un reinicio.';
   });
 })();
 ;
@@ -357,7 +357,7 @@
       var form = el('form', { class: 'm3f-form', novalidate: true, onsubmit: function (e) { e.preventDefault(); doLink(input.value); } },
         el('label', { class: 'm3f-label', for: 'm3fEpicName' }, 'Nombre visible'),
         input,
-        el('p', { id: 'm3fLinkHelp', class: 'm3f-help' + (S.linkError ? ' is-error' : ''), text: S.linkError || 'Escribe el nombre con el que apareces en Fortnite (3–32 caracteres).' }),
+        el('p', { id: 'm3fLinkHelp', class: 'm3f-help' + (S.linkError ? ' is-error' : ''), text: S.linkError || 'Escribe tu nombre de Fortnite (3–32 caracteres). La consulta es informativa; no verifica la propiedad de la cuenta.' }),
         el('button', { type: 'submit', class: 'm3f-btn m3f-btn-primary', disabled: busy }, S.busy === 'link' ? 'Vinculando…' : (p.synthetic ? 'Vincular (simulado)' : 'Vincular cuenta')));
       return fill(box, head, simNote, form);
     }
@@ -494,7 +494,7 @@
     if (S.busy) return;
     if (!adapter) { S.actionError = 'No hay ningún origen de datos configurado.'; return render(); }
     S.busy = kind; S.actionError = ''; render();
-    fn().then(function (p) { S.profile = p; S.busy = null; S.confirmUnlink = false; S.linkError = ''; render(); if (okMsg) announce(okMsg(p)); })
+    fn().then(function (p) { if ((!S.profile || kind === 'link') && !p.scopes.season && p.scopes.lifetime) S.scope = 'lifetime'; S.profile = p; S.busy = null; S.confirmUnlink = false; S.linkError = ''; render(); if (okMsg) announce(okMsg(p)); })
       .catch(function (e) {
         S.busy = null; S.actionError = (e && e.message) || 'Error desconocido.'; render(); announce(S.actionError);
       });
