@@ -1055,7 +1055,10 @@
     // mi-geoarmy.html para el mismo propósito -- no es un dato nuevo ni
     // inventado.
     // ===================================================================
+    var myRankGeneration = 0;
     async function loadMyRank(sb) {
+      var generation = ++myRankGeneration;
+      function current() { return generation === myRankGeneration; }
       var heroCard = document.getElementById('rkMyRank');
       var progSection = document.getElementById('rkProgressSection');
       var posCard = document.getElementById('rkMyPosCard');
@@ -1073,10 +1076,42 @@
 
       try {
         var sessionRes = await sb.auth.getSession();
+        if (!current()) return;
         var session = sessionRes.data && sessionRes.data.session;
         if (!session) { hideAll('guest'); return; }
 
+        // Mismo permiso de Owner que Mi Geo Army. Distinción visual únicamente.
+        var owner = false;
+        try {
+          var ownerRes = await sb.rpc('ga_is_my_owner_v1');
+          owner = !ownerRes.error && ownerRes.data === true;
+        } catch (e) { /* Si no se confirma, se muestra el rango real. */ }
+        if (!current()) return;
+        if (owner) {
+          var ownerBadge = document.getElementById('rkMyBadge');
+          var ownerName = ranks ? ranks.rankName('LEGENDARY') : 'Legendario';
+          if (ownerBadge) {
+            ownerBadge.src = ranks ? ranks.rankBadgeUrl('LEGENDARY') : 'rank-badges/legendary.png';
+            ownerBadge.alt = ownerName;
+            ownerBadge.hidden = false;
+          }
+          document.getElementById('rkMyName').textContent = ownerName;
+          document.getElementById('rkMyXp').textContent = 'Completado';
+          var ownerPos = document.getElementById('rkMyPos');
+          ownerPos.classList.add('is-empty');
+          ownerPos.textContent = 'Propietario · Fuera de competición';
+          if (progSection) progSection.hidden = false;
+          document.getElementById('rkProgressBlock').hidden = true;
+          document.getElementById('rkMaxBlock').hidden = false;
+          if (posCard) posCard.hidden = true;
+          markLadderCurrent(null);
+          heroCard.hidden = false;
+          setProfileState('member');
+          return;
+        }
+
         var res = await sb.rpc('my_rank_summary');
+        if (!current()) return;
         if (res.error) {
           console.warn('[ranking] no se pudo leer my_rank_summary()', res.error);
           hideAll('error');
@@ -1173,7 +1208,7 @@
             // no devuelve el nombre del perfil.
             sb.from('profiles').select('display_name').eq('id', session.user.id).single()
               .then(function (profRes) {
-                if (profRes && !profRes.error && profRes.data && profRes.data.display_name) {
+                if (current() && profRes && !profRes.error && profRes.data && profRes.data.display_name) {
                   nameEl.textContent = profRes.data.display_name;
                 }
               })
@@ -1183,6 +1218,7 @@
 
         markLadderCurrent(row.current_code);
       } catch (e) {
+        if (!current()) return;
         console.warn('[ranking] error cargando my_rank_summary()', e);
         hideAll('error');
       }
@@ -1208,7 +1244,11 @@
       loadRanking(sb);
       if (sb) {
         loadMyRank(sb);
-        sb.auth.onAuthStateChange(function () { loadMyRank(sb); });
+        sb.auth.onAuthStateChange(function () {
+          ++myRankGeneration; // Invalidar lecturas de una sesión anterior antes de repintar.
+          document.getElementById('rkMyRank').hidden = true;
+          setTimeout(function () { loadMyRank(sb); }, 0);
+        });
       } else {
         setProfileState('error');
       }
