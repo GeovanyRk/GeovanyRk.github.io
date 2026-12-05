@@ -2,6 +2,8 @@
 (function(){
   'use strict';
   const RELEASE="6fc6f2d22364e0f726056c993c6a388d38b98f90";
+  // Guardado de Espíritus por cuenta: SOLO se activa cuando el propietario autoriza y se aplican las migraciones 001→002→003 (wishlist: +004, members: +005).
+  const SPIRITS_FEATURES=Object.freeze({enabled:false,wishlist:false,members:false});
   const FN='geoarmy-fortnite-owner-preview';
   const portal=document.getElementById('gafOwnerPortal');
   const root=document.getElementById('gafOwnerPreview');
@@ -14,7 +16,8 @@
   let frame=null, generation=0, client;
   // El iframe mantiene origen opaco. Solo el padre usa la sesión existente.
   const TRACKER='https://geoarmy.duckdns.org/api/fortnite/v1';
-  const LIVE_VIEWS=new Set(['mi-carrera','ranking','historial']);
+  const TRACKER_VIEWS=new Set(['mi-carrera','ranking','historial']);
+  const LIVE_VIEWS=new Set([...TRACKER_VIEWS,'espiritus']);
   const ACTIONS=Object.freeze({profile:['GET','/profile','mi-carrera'],link:['POST','/link','mi-carrera'],unlink:['DELETE','/link','mi-carrera'],refresh:['POST','/refresh','mi-carrera'],leaderboard:['GET','/leaderboard','ranking'],history:['GET','/history','historial']});
   let frameChannel=null,frameUser=null,requests=new Set();
   function validResponse(action,d){
@@ -57,12 +60,13 @@
     if(!LIVE_VIEWS.has(view))return html;
     const old="script-src 'none'; form-action 'none'; base-uri 'none'";
     if(html.split(old).length!==2||/<script\b/i.test(html)||!html.includes('</body>'))throw Error('unexpected_preview');
+    const cfg=view==='espiritus'?'<script nonce="'+channel+'">window.GAF_SPIRITS_FEATURES='+JSON.stringify(SPIRITS_FEATURES)+';window.GAF_ASSET_BASE="https://geoarmy.tv/mundo-03/";window.GAF_SHARE_LOGO="https://geoarmy.tv/logo.png";<\/script>\n':'';
     return html.replace(old,"script-src 'nonce-"+channel+"'; form-action 'none'; base-uri 'none'")
-      .replace('</body>','<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js"><\/script>\n</body>');
+      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js"><\/script>\n</body>');
   }
   async function trackerMessage(event){
     const d=event.data,port=event.ports&&event.ports[0];
-    if(!port||!d||d.type!=='gaf-owner-tracker'||!frame||event.source!==frame.contentWindow||event.origin!=='null'||d.channel!==frameChannel||!LIVE_VIEWS.has(view))return;
+    if(!port||!d||d.type!=='gaf-owner-tracker'||!frame||event.source!==frame.contentWindow||event.origin!=='null'||d.channel!==frameChannel||!TRACKER_VIEWS.has(view))return;
     const route=Object.hasOwn(ACTIONS,d.action)?ACTIONS[d.action]:null;
     const finish=(payload)=>{try{port.postMessage(payload);}catch{}finally{port.close();}};
     if(!route||route[2]!==view){finish({ok:false,message:'Acción no permitida.'});return;}
@@ -107,7 +111,106 @@
     }
     finally{clearTimeout(timer);requests.delete(controller);}
   }
-  if(root&&LIVE_VIEWS.has(view))window.addEventListener('message',trackerMessage);
+  if(root&&TRACKER_VIEWS.has(view))window.addEventListener('message',trackerMessage);
+  // ---- Puente de Espíritus: el iframe aislado no tiene sesión ni red; solo este padre llama a las RPC, con acciones y datos validados. ----
+  const SP_ID=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/,SP_DEV=/^[A-Za-z0-9_-]{1,64}$/,SP_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const SP_ACTIONS=new Set(['session','get','save','sharing-get','sharing-set','members','member']);
+  let spQueue=Promise.resolve();
+  const spErr=(code,message)=>Object.assign(new Error(message||code),{spCode:code});
+  function spMap(e){
+    if(e&&e.spCode)return e;
+    const msg=String((e&&e.message)||''),code=String((e&&e.code)||''),st=e&&e.status;
+    if(msg==='not_authenticated'||msg==='session_changed'||code==='28000'||st===401||code==='PGRST301'||/jwt|not authenticated|invalid token/i.test(msg))return spErr('auth','auth');
+    if(msg==='forbidden'||code==='42501'||st===403)return spErr('unavailable','unavailable');
+    if(msg==='rate_limited'||code==='rate_limited'||st===429)return spErr('rate','rate');
+    if(msg==='collection_limit'||code==='54000')return spErr('limit','limit');
+    if(/^(invalid_|too_many_changes)/.test(msg)||code==='22023')return spErr('invalid','invalid');
+    if(/failed to fetch|networkerror|network request failed|load failed|timeout|aborted/i.test(msg)||st===0||st===502||st===503||st===504)return spErr('network','network');
+    return spErr('server','server');
+  }
+  async function spSession(uid){
+    const r=await client.auth.getSession(),s=r.data&&r.data.session;
+    if(r.error||!s||!s.access_token||!s.user||s.user.id!==uid)throw spErr('auth','session_changed');
+    let claims;try{claims=JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));}catch{throw spErr('auth','session_changed');}
+    if(claims.sub!==uid||typeof claims.session_id!=='string')throw spErr('auth','session_changed');
+    return claims.session_id;
+  }
+  const spRows=l=>(Array.isArray(l)?l:[]).filter(r=>r&&typeof r.season==='string'&&typeof r.spirit==='string'&&typeof r.variant==='string')
+    .map(r=>({season:r.season,spirit:r.spirit,variant:r.variant,owned:r.owned===true,mastered:r.mastered===true,wished:r.wished===true,rev:Number(r.rev)||0,updated_at:typeof r.updated_at==='string'?r.updated_at:null}));
+  async function spRpc(name,args){
+    const res=await client.rpc(name,args);
+    if(res.error)throw res.error;
+    const d=res.data||{};
+    if(d.code==='rate_limited')throw spErr('rate','rate');
+    if(d.code==='not_available')throw spErr('unavailable','not_available');
+    if(typeof d.code==='string'&&d.code==='54000')throw spErr('limit','limit');
+    if(typeof d.code==='string'&&d.code==='22023')throw spErr('invalid','invalid');
+    return d;
+  }
+  async function spiritsRun(action,body,uid){
+    const F=SPIRITS_FEATURES;
+    if(action==='session')return {userId:uid};
+    if(F.enabled!==true)throw spErr('server','disabled');
+    if(action==='get'){await spSession(uid);const d=await spRpc('spirit_collection_get');if(!Array.isArray(d.rows))throw spErr('server','server');return {rows:spRows(d.rows),serverTime:d.server_time||null};}
+    if(action==='save'){
+      const ch=body&&body.changes;
+      if(!Array.isArray(ch)||ch.length>500||body.expectedUser!==uid||(body.device!==null&&!(typeof body.device==='string'&&SP_DEV.test(body.device))))throw spErr('invalid','invalid');
+      const clean=ch.map(c=>{
+        if(!c||typeof c!=='object'||!SP_ID.test(String(c.season))||!SP_ID.test(String(c.spirit))||!SP_ID.test(String(c.variant))||typeof c.owned!=='boolean'||typeof c.mastered!=='boolean'||!Number.isInteger(c.base_rev)||c.base_rev<0||c.base_rev>1e9||('wished' in c&&typeof c.wished!=='boolean'))throw spErr('invalid','invalid');
+        const o={season:c.season,spirit:c.spirit,variant:c.variant,owned:c.owned,mastered:c.mastered,base_rev:c.base_rev};
+        if(F.wishlist===true&&'wished' in c)o.wished=c.wished;
+        return o;
+      });
+      const first=await spSession(uid),applied=[],conflicts=[];let serverTime=null;
+      try{
+        for(let i=0;i<clean.length;i+=200){
+          const sid=await spSession(uid);if(sid!==first)throw spErr('auth','session_changed');
+          const d=await spRpc('spirit_collection_save',{p_changes:clean.slice(i,i+200),p_expected_user:uid,p_expected_session:sid,p_device:body.device});
+          if(!Array.isArray(d.applied)||!Array.isArray(d.conflicts))throw spErr('server','server');
+          applied.push(...spRows(d.applied));conflicts.push(...spRows(d.conflicts));serverTime=d.server_time||serverTime;
+        }
+      }catch(e){const m=spMap(e);if(applied.length||conflicts.length)m.spPartial={applied,conflicts};throw m;}
+      return {applied,conflicts,serverTime};
+    }
+    if(F.members!==true||F.wishlist!==true)throw spErr('server','disabled');
+    if(action==='sharing-get'){await spSession(uid);const d=await spRpc('spirit_wishlist_sharing_get');return {enabled:d.enabled===true};}
+    if(action==='sharing-set'){
+      if(!body||typeof body.enabled!=='boolean'||body.expectedUser!==uid)throw spErr('invalid','invalid');
+      const sid=await spSession(uid),d=await spRpc('spirit_wishlist_sharing_set',{p_enabled:body.enabled,p_expected_user:uid,p_expected_session:sid});
+      if(typeof d.enabled!=='boolean')throw spErr('server','server');return {enabled:d.enabled};
+    }
+    if(action==='members'){await spSession(uid);const d=await spRpc('spirit_wishlist_members');if(!Array.isArray(d.members))throw spErr('server','server');
+      return {members:d.members.filter(m=>m&&SP_UUID.test(String(m.id))).slice(0,200).map(m=>({id:m.id,name:String(m.name||'Miembro').slice(0,60),avatar:typeof m.avatar==='string'&&/^https:\/\//.test(m.avatar)&&m.avatar.length<=400?m.avatar:null,wished:Math.max(0,Number(m.wished)||0)}))};}
+    if(action==='member'){
+      if(!body||typeof body.member!=='string'||!SP_UUID.test(body.member))throw spErr('invalid','invalid');
+      await spSession(uid);const d=await spRpc('spirit_wishlist_member_get',{p_member:body.member});
+      if(!d.member||!SP_UUID.test(String(d.member.id))||!Array.isArray(d.rows))throw spErr('server','server');
+      return {member:{id:d.member.id,name:String(d.member.name||'Miembro').slice(0,60),avatar:typeof d.member.avatar==='string'&&/^https:\/\//.test(d.member.avatar)&&d.member.avatar.length<=400?d.member.avatar:null},
+        rows:d.rows.filter(r=>r&&SP_ID.test(String(r.season))&&SP_ID.test(String(r.spirit))&&SP_ID.test(String(r.variant))).slice(0,5000).map(r=>({season:r.season,spirit:r.spirit,variant:r.variant}))};
+    }
+    throw spErr('invalid','invalid');
+  }
+  function spiritsMessage(event){
+    const d=event.data,port=event.ports&&event.ports[0];
+    if(!port||!d||d.type!=='gaf-owner-spirits'||!frame||event.source!==frame.contentWindow||event.origin!=='null'||d.channel!==frameChannel||view!=='espiritus')return;
+    const finish=p=>{try{port.postMessage(p);}catch{}finally{port.close();}};
+    if(typeof d.action!=='string'||!SP_ACTIONS.has(d.action)){finish({ok:false,code:'invalid',message:'Acción no permitida.'});return;}
+    const g=generation,uid=frameUser;
+    spQueue=spQueue.then(async()=>{
+      if(g!==generation||!frame||frameUser!==uid){finish({ok:false,code:'auth',message:'La sesión cambió.'});return;}
+      const timer=new Promise((_,rej)=>setTimeout(()=>rej(spErr('network','timeout')),25000));
+      try{
+        const data=await Promise.race([spiritsRun(d.action,d.body,uid),timer]);
+        if(g!==generation||!frame||frameUser!==uid)throw spErr('auth','session_changed');
+        finish({ok:true,data});
+      }catch(e){
+        const m=spMap(e);
+        if(m.spCode==='auth'&&g===generation){++generation;clear();note('Acceso OWNER no autorizado. Comprueba tu sesión.',true);}
+        finish({ok:false,code:m.spCode,message:m.spCode,...(m.spPartial?{partial:m.spPartial}:{})});
+      }
+    });
+  }
+  if(root&&view==='espiritus')window.addEventListener('message',spiritsMessage);
   function clear(){
     requests.forEach(c=>c.abort());requests.clear();frameChannel=null;frameUser=null;
     if(portal){
@@ -152,7 +255,8 @@
         frame=document.createElement('iframe');
         frame.title='GEO ARMY · Mundo 03 Fortnite';
         const live=LIVE_VIEWS.has(view);
-        frame.setAttribute('sandbox',live?'allow-scripts allow-forms allow-top-navigation-by-user-activation':'allow-top-navigation-by-user-activation');
+        frame.setAttribute('sandbox',view==='espiritus'?'allow-scripts allow-downloads allow-top-navigation-by-user-activation':live?'allow-scripts allow-forms allow-top-navigation-by-user-activation':'allow-top-navigation-by-user-activation');
+        if(view==='espiritus')frame.setAttribute('allow','clipboard-write; web-share');
         frame.setAttribute('referrerpolicy','no-referrer');
         frame.className='gaf-owner-frame';
         frameChannel=live?Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join(''):null;
