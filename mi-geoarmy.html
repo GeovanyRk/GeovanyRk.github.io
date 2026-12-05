@@ -1325,12 +1325,19 @@
     // sin posición todavía si position === null (caso actual, 0 XP), o
     // #posición + rango + XP una vez que exista posición. Nunca inventa
     // datos ni calcula nada que ya venga resuelto del backend.
-    async function loadRankSummary(sb) {
+    async function loadRankSummary(sb, isOwner) {
       var el = document.getElementById('mgRank');
       var nameEl = document.getElementById('mgRankName');
       var subEl = document.getElementById('mgRankSub');
       var linkEl = document.getElementById('mgRankLink');
       if (!el) return;
+      if (isOwner === true) {
+        el.innerHTML = '<span style="font-size:.9rem;">Propietario</span>';
+        if (nameEl) nameEl.textContent = 'Legendario';
+        if (subEl) subEl.textContent = 'Fuera de competición';
+        if (linkEl) linkEl.textContent = 'Ver ranking';
+        return;
+      }
       function fallback() {
         el.textContent = '—';
         if (nameEl) nameEl.textContent = '';
@@ -1378,7 +1385,7 @@
     // llamada independiente de loadRankSummary() (la tarjetita de arriba),
     // a propósito: mismo patrón que ya usa ranking.html (cada tarjeta arma
     // su propio pedido), para no arriesgar esa tarjeta que ya funciona.
-    async function loadRankCard(sb) {
+    async function loadRankCard(sb, isOwner) {
       var badgeBig = document.getElementById('rankBadgeBig');
       var nameBig = document.getElementById('rankNameBig');
       var xpBig = document.getElementById('rankXpBig');
@@ -1400,6 +1407,31 @@
       if (!nameBig) return;
 
       var ranks = window.GeoArmyRanks;
+
+      // Distinción visual del propietario, autorizada por la RPC de Owner.
+      // No altera XP, nivel, clasificación ni elegibilidad en Supabase.
+      if (isOwner === true) {
+        var ownerCode = 'LEGENDARY';
+        var ownerName = ranks ? ranks.rankName(ownerCode) : 'Legendario';
+        nameBig.textContent = ownerName;
+        if (levelSlot) levelSlot.textContent = ownerName;
+        if (badgeBig) {
+          badgeBig.src = ranks ? ranks.rankBadgeUrl(ownerCode) : 'rank-badges/legendary.png';
+          badgeBig.alt = ownerName;
+          badgeBig.hidden = false;
+        }
+        xpBig.textContent = 'Completado';
+        if (progressText) progressText.textContent = 'Completado';
+        if (progressPct) progressPct.textContent = '100%';
+        if (progressFill) progressFill.style.width = '100%';
+        if (progressNote) progressNote.textContent = '';
+        if (progressBlock) progressBlock.hidden = true;
+        if (maxBlock) maxBlock.hidden = false;
+        if (nextWrap) nextWrap.hidden = true;
+        if (positionValue) positionValue.innerHTML = '<span style="font-size:.85rem;">Propietario</span>';
+        if (positionSub) positionSub.textContent = 'Fuera de competición';
+        return;
+      }
 
       function fallback() {
         if (badgeBig) badgeBig.hidden = true;
@@ -1540,7 +1572,13 @@
         // espera también a las dos cargas de rango y recién entonces se sincronizan los espejos
         // de presentación. Solo copia datos ya cargados: no consulta nada.
         var mgUid = session.user.id;
-        Promise.allSettled([loadRankSummary(sbg), loadRankCard(sbg)]).then(function () {
+        var isOwner = false;
+        try {
+          var ownerRes = await sbg.rpc('ga_is_my_owner_v1');
+          isOwner = !ownerRes.error && ownerRes.data === true;
+        } catch (e) { /* Sin autorización confirmada, mostrar el rango real. */ }
+        if (window.MgTabs && !window.MgTabs.isCurrent(mgGen)) return;
+        Promise.allSettled([loadRankSummary(sbg, isOwner), loadRankCard(sbg, isOwner)]).then(function () {
           if (window.MgTabs) window.MgTabs.sync(mgGen, mgUid);
         });
         loadXAccount(sbg, session.user.id);
