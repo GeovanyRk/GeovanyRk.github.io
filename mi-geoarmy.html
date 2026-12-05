@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/mi-geoarmy-tabs.css?v=1a1"/>
   <link rel="stylesheet" href="css/mi-geoarmy-identity.css?v=1b1"/>
   <link rel="stylesheet" href="css/geoarmy-birthday-celebration.css?v=f2a"/><!-- Cumpleaños V1 Fase 2: celebración visual -->
-  <link rel="stylesheet" href="css/mi-geoarmy-panels.css?v=1c1"/>
+  <link rel="stylesheet" href="css/mi-geoarmy-panels.css?v=20261204-wallet2"/>
   <link rel="stylesheet" href="css/mi-geoarmy-streak.css?v=2a1"/>
 
   <!-- ================================================================
@@ -965,7 +965,10 @@
         });
       }
 
-      grid.innerHTML = WALLET_CURRENCIES.map(function (cur) {
+      // Visibilidad de tarjetas solamente; conservar el catálogo completo para historial y canjes futuros.
+      grid.innerHTML = WALLET_CURRENCIES.filter(function (cur) {
+        return cur.code === 'VBUCKS' || cur.code === 'OWCOINS';
+      }).map(function (cur) {
         if (DEBT_CURRENCIES.indexOf(cur.code) !== -1) {
           if (posState !== 'ok') return cardSinPosicion(cur, posState);
           var pos = posByCode[cur.code];
