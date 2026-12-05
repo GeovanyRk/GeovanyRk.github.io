@@ -1,4 +1,4 @@
-/* GEO ARMY — acceso anticipado OWNER; Tracker autenticado, sin simuladores ni premios. */
+/* GEO ARMY — Mundo 03: OWNER (Tracker autenticado) y Espíritus para miembros (modo PUBLIC), sin simuladores ni premios. */
 (function(){
   'use strict';
   const RELEASE="6fc6f2d22364e0f726056c993c6a388d38b98f90";
@@ -205,7 +205,7 @@
         finish({ok:true,data});
       }catch(e){
         const m=spMap(e);
-        if(m.spCode==='auth'&&g===generation){++generation;clear();note('Acceso OWNER no autorizado. Comprueba tu sesión.',true);}
+        if(m.spCode==='auth'&&g===generation){++generation;clear();note('Acceso no autorizado. Comprueba tu sesión.',true);}
         finish({ok:false,code:m.spCode,message:m.spCode,...(m.spPartial?{partial:m.spPartial}:{})});
       }
     });
@@ -234,7 +234,7 @@
       if(g!==generation)return;
       const session=first.data&&first.data.session;
       if(first.error||!session||!session.user||!session.access_token){
-        note('Mundo 03 · Próximamente. Inicia sesión desde la portada si eres OWNER.',true);return;
+        note('Mundo 03 · Próximamente. Inicia sesión desde la portada para entrar.',true);return;
       }
       const result=await client.functions.invoke(FN,{body:{view},headers:{Authorization:'Bearer '+session.access_token}});
       if(g!==generation)return;
@@ -244,13 +244,15 @@
         clear();note('La sesión cambió. Vuelve a comprobar el acceso.',true);return;
       }
       if(result.error||!result.data||result.data.release!==RELEASE){
-        clear();note('Mundo 03 · Próximamente. Acceso reservado al propietario.',true);return;
+        clear();note('Mundo 03 · Próximamente. Esta sección aún no está abierta.',true);return;
       }
       if(portal&&result.data.allowed===true){
+        // Miembro (modo PUBLIC) y OWNER entran al mismo escenario; solo cambia la etiqueta.
+        const member=result.data.role==='member';
         portal.href='/mundo-03/index.html';
         portal.removeAttribute('aria-disabled');
         portal.classList.remove('m3f-entry--locked');
-        const s=portal.querySelector('.m3f-status');if(s)s.textContent='ACCESO OWNER';
+        const s=portal.querySelector('.m3f-status');if(s)s.textContent=member?'ABIERTO':'ACCESO OWNER';
       }else if(root&&typeof result.data.html==='string'&&result.data.html.startsWith('<!DOCTYPE html>')){
         frame=document.createElement('iframe');
         frame.title='GEO ARMY · Mundo 03 Fortnite';
@@ -277,7 +279,7 @@
       client.auth.onAuthStateChange((event,s)=>{
         if(event==='INITIAL_SESSION')return;
         ++generation;clear();
-        if(!s||event==='SIGNED_OUT'){note('Mundo 03 · Próximamente. Inicia sesión desde la portada si eres OWNER.',true);return;}
+        if(!s||event==='SIGNED_OUT'){note('Mundo 03 · Próximamente. Inicia sesión desde la portada para entrar.',true);return;}
         setTimeout(refresh,0);
       });
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
