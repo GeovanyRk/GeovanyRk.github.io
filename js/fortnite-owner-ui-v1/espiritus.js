@@ -115,6 +115,8 @@
 
   function str(v, max) { return typeof v === 'string' ? v.trim().slice(0, max || 200) : ''; }
   /* Ruta pública de una imagen del catálogo. En el sitio normal las rutas son relativas; en la vista protegida OWNER (iframe aislado) se define window.GAF_ASSET_BASE con la URL absoluta. */
+  /* Aviso oficial exigido por la Fan Content Policy de Epic (cláusula 1.10). Debe mostrarse tal cual, en inglés; el aviso en español va aparte. */
+  E.EPIC_NOTICE_EN = 'Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.';
   E.assetUrl = function (path) { return path ? String((typeof window !== 'undefined' && window.GAF_ASSET_BASE) || '') + path : path; };
   E.normText = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); };
 
@@ -858,7 +860,7 @@
     var cols = gridCols(Math.max(n, 1)), gap = n > 40 ? 12 : 18, cw = Math.min(280, Math.floor((W - 2 * PAD - (cols - 1) * gap) / cols)), small = cw < 150;
     var artH = Math.round(cw * 164 / 183), nameH = small ? 34 : 50, ch = artH + nameH + 12, rows = Math.max(1, Math.ceil(n / cols));
     var gridW = cols * cw + (cols - 1) * gap, gx = Math.round((W - gridW) / 2);
-    var headH = 250, footH = 96, emptyH = n ? 0 : 140;
+    var headH = 250, footH = 134, emptyH = n ? 0 : 140;
     var H = Math.min(MAX_H, headH + rows * (ch + gap) + (extra > 0 ? 40 : 0) + emptyH + footH);
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d');
     // fondo
@@ -911,8 +913,10 @@
     });
     if (extra > 0) { c.fillStyle = '#93a6c6'; c.font = '600 22px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('… y ' + extra + ' más', W / 2, y0 + rows * (ch + gap) + 22); c.textAlign = 'left'; }
     // pie
-    c.fillStyle = '#93a6c6'; c.font = '500 15px Inter, system-ui, sans-serif';
-    lines(c, d.disclaimer || 'Fortnite y los espíritus son marcas y obras de Epic Games, Inc. Material no oficial.', W - 2 * PAD - 200, 2).forEach(function (l, i) { c.fillText(l, PAD, H - footH + 40 + i * 20); });
+    c.fillStyle = '#93a6c6'; c.font = '500 14px Inter, system-ui, sans-serif';
+    lines(c, d.disclaimer || 'Fortnite y los espíritus son marcas y obras de Epic Games, Inc. Material no oficial.', W - 2 * PAD - 200, 3).forEach(function (l, i) { c.fillText(l, PAD, H - footH + 34 + i * 18); });
+    c.font = '500 13px Inter, system-ui, sans-serif';
+    lines(c, E.EPIC_NOTICE_EN, W - 2 * PAD - 200, 2).forEach(function (l, i) { c.fillText(l, PAD, H - footH + 34 + 3 * 18 + 6 + i * 17); });
     c.fillStyle = '#17e0c4'; c.font = '700 20px Orbitron, Inter, sans-serif'; c.textAlign = 'right'; c.fillText('geoarmy.tv', W - PAD, H - footH + 48); c.textAlign = 'left';
     return cv;
   }
@@ -1743,8 +1747,15 @@ function setupSections(){
   ['m3fEsTools','m3fEsSave','m3fEsGrid','m3fEsState','m3fEsStats','m3fEsPending','m3fEsMembers'].forEach(function(id){var n=$(id);if(n)collection.appendChild(n);});
   calendar.appendChild($('m3fEsCal'));calendar.appendChild(empty);layout.appendChild(nav);layout.appendChild(collection);layout.appendChild(calendar);main.appendChild(layout);select(0,false);
 }
+  /* Aviso oficial de Epic (Fan Content Policy 1.10) en inglés: debe estar siempre en la página. Si la vista entregada no lo trae (versiones anteriores del HTML), se añade aquí. */
+  function ensureEpicNotice() {
+    var es = $('m3fEsLegal'); if (!es || $('m3fEsLegalEn') || !es.parentNode) return;
+    var p = document.createElement('p'); p.className = 'm3f-fineprint'; p.id = 'm3fEsLegalEn'; p.lang = 'en'; p.textContent = E.EPIC_NOTICE_EN;
+    es.parentNode.insertBefore(p, es.nextSibling);
+  }
   function init() {
     setupSections();
+    ensureEpicNotice();
     rules(); bindTools();
     $('m3fEsSeasons').addEventListener('keydown', onSeasonKeys);
     window.addEventListener('hashchange', function () {

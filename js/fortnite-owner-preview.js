@@ -4,6 +4,8 @@
   const RELEASE="6fc6f2d22364e0f726056c993c6a388d38b98f90";
   // Guardado de Espíritus por cuenta: SOLO se activa cuando el propietario autoriza y se aplican las migraciones 001→002→003 (wishlist: +004, members: +005).
   const SPIRITS_FEATURES=Object.freeze({enabled:true,wishlist:true,members:true});
+  // Imágenes de Espíritus (alojadas en el sitio, WebP). Dos interruptores: este (requiere publicar) y el del servidor, spirit_images_set_v1 (efecto inmediato en la siguiente carga).
+  const SPIRIT_IMAGES=Object.freeze({enabled:true,manifest:'https://geoarmy.tv/mundo-03/data/espiritus-images.json'});
   const FN='geoarmy-fortnite-owner-preview';
   const portal=document.getElementById('gafOwnerPortal');
   const root=document.getElementById('gafOwnerPreview');
@@ -98,7 +100,7 @@
     if(html.split(old).length!==2||/<script\b/i.test(html)||!html.includes('</body>'))throw Error('unexpected_preview');
     const cfg=view==='espiritus'?'<script nonce="'+channel+'">window.GAF_SPIRITS_FEATURES='+JSON.stringify(SPIRITS_FEATURES)+';window.GAF_ASSET_BASE="https://geoarmy.tv/mundo-03/";window.GAF_SHARE_LOGO="https://geoarmy.tv/logo.png";<\/script>\n':'';
     return html.replace(old,"script-src 'nonce-"+channel+"'; form-action 'none'; base-uri 'none'")
-      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261205-tabs1':view==='mi-carrera'?'20261205-epic2':'20261205-s1')+'"><\/script>\n</body>');
+      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261205-img1':view==='mi-carrera'?'20261205-epic2':'20261205-s1')+'"><\/script>\n</body>');
   }
   async function trackerMessage(event){
     const d=event.data,port=event.ports&&event.ports[0];
@@ -316,12 +318,38 @@
   }
   // Espíritus: el catálogo vigente vive en el servidor (importado de FN Api). Se lee con la sesión del miembro (candado de acceso en la base de datos)
   // y se coloca en el HTML antes de crear el iframe aislado; si falla, la vista usa su catálogo mínimo incrustado.
+  // Asigna a cada combinación espíritu–variante su imagen alojada (manifiesto publicado por tools/sync-espiritus-images.mjs). Sin manifiesto válido no cambia nada.
+  async function attachImages(cat){
+    try{
+      const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),6000);
+      const r=await fetch(SPIRIT_IMAGES.manifest,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:ctl.signal});
+      clearTimeout(t);
+      if(!r.ok)return;
+      const m=await r.json();
+      if(!m||m.schema!==1||!m.items||typeof m.items!=='object')return;
+      const OK=/^assets\/espiritus\/[a-z0-9][a-z0-9_-]*\.webp$/,day=typeof m.generated==='string'?m.generated.slice(0,10):'';
+      for(const s of cat.seasons){
+        if(!s||!Array.isArray(s.spirits))continue;
+        let any=false;
+        for(const sp of s.spirits){
+          if(!sp||typeof sp.id!=='string'||!Array.isArray(sp.variants))continue;
+          for(const v of sp.variants){
+            if(!v||typeof v.variant!=='string')continue;
+            const k=sp.id+'-'+v.variant,e=Object.hasOwn(m.items,k)?m.items[k]:null;
+            if(e&&typeof e.file==='string'&&OK.test(e.file)){v.image=e.file;any=true;}
+          }
+        }
+        if(any)s.imageCredit={owner:'Epic Games, Inc',source:'FN Api (fn-api.cc).',permission:'Uso no comercial bajo la política de contenido de fans de Epic. Material no oficial.',checked:/^\d{4}-\d{2}-\d{2}$/.test(day)?day:''};
+      }
+    }catch{}
+  }
   async function withServerCatalog(html){
     if(view!=='espiritus'||SPIRITS_FEATURES.enabled!==true)return html;
     try{
       const res=await client.rpc('spirit_catalog_v1');
       const cat=res&&!res.error&&res.data&&res.data.catalog;
       if(!cat||typeof cat!=='object'||cat.schema!==3||!Array.isArray(cat.seasons))return html;
+      if(SPIRIT_IMAGES.enabled===true&&res.data.images&&res.data.images.enabled===true)await attachImages(cat);
       const json=JSON.stringify(cat);
       if(json.length>1500000)return html;
       const open='<div id="gafCatalog" hidden>',a=html.indexOf(open),b=a<0?-1:html.indexOf('</div>',a);
