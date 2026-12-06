@@ -2769,6 +2769,16 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 1000,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 282,
+      "usuario": "tenzbtw",
+      "premio": "Pase de Batalla",
+      "cantidad": null,
+      "moneda": null,
+      "evento": "Tienda de Oro",
+      "fecha": "6/12/2026",
+      "entregado": false
     }
   ],
   "gastos": [],
