@@ -1563,6 +1563,7 @@
     $('m3fEsState').className = 'm3f-es-state';
   }
   function showError() {
+    var cal = $('m3fEsCal'), empty = $('m3fEsCalendarEmpty'); if (cal) { cal.hidden = true; fill(cal); } if (empty) { empty.hidden = false; empty.textContent = 'El catálogo todavía no está disponible.'; }
     ['m3fEsStats', 'm3fEsSave', 'm3fEsTools', 'm3fEsGrid'].forEach(function (id) { $(id).hidden = true; });
     fill($('m3fEsGrid'));
     fill($('m3fEsSeasons')); $('m3fEsMain').setAttribute('aria-busy', 'false');
@@ -1580,7 +1581,7 @@
   function render() {
     var s = season(); $('m3fEsMain').setAttribute('aria-busy', 'false');
     renderChips(); renderBanner(); renderCredit(); renderPending();
-    if (s.status === 'coming_soon') { showComing(s); return; }
+    if (s.status === 'coming_soon') { showComing(s); renderCalendar(); return; }
     $('m3fEsTools').hidden = false; fill($('m3fEsState')); $('m3fEsState').className = 'm3f-es-state';
     renderView(); renderStats(); renderSave(); renderCalendar(); renderMembers(); renderGrid();
   }
@@ -1612,7 +1613,7 @@
   function renderCalendar() {
     var host = $('m3fEsCal'), s = season();
     if (!host) return;
-    if (!s || s.status === 'coming_soon' || !(s.calendar || []).length) { host.hidden = true; fill(host); return; }
+    if (!s || s.status === 'coming_soon' || !(s.calendar || []).length) { host.hidden = true; fill(host); var empty = $('m3fEsCalendarEmpty'); if (empty) empty.hidden = false; return; }
     var view = E.calendarWeeks(s, E.isoToday()), byItem = {}; s.items.forEach(function (i) { byItem[i.id] = i; });
     function row(c) {
       var sp = byItem[c.itemIds[0]], label = sp ? sp.spiritName + (c.variant && sp.variantLabel ? ' · ' + sp.variantLabel : '') : c.spiritId;
@@ -1620,7 +1621,7 @@
         el('span', { class: 'm3f-cal-type m3f-cal-type--' + c.type, text: c.typeLabel }),
         el('button', { type: 'button', class: 'm3f-cal-name m3f-es-open', 'data-open': c.itemIds[0], 'aria-haspopup': 'dialog', text: label }),
         c.note ? el('span', { class: 'm3f-dim m3f-cal-note', text: c.note }) : null,
-        c.source ? el('a', { class: 'm3f-cal-src', href: c.source, target: '_blank', rel: 'noopener noreferrer', text: 'Fuente oficial' }) : null);
+        c.source ? el('a', { class: 'm3f-cal-src', href: c.source, target: '_blank', rel: 'noopener noreferrer', text: 'Fuente de los datos' }) : null);
     }
     function week(w) {
       return el('section', { class: 'm3f-cal-week' + (w.current ? ' is-current' : ''), 'data-week': w.start, 'aria-label': 'Semana del ' + E.formatDate(w.start) + ' al ' + E.formatDate(w.end) },
@@ -1631,7 +1632,7 @@
     if (view.weeks.length) view.weeks.forEach(function (w) { kids.push(week(w)); });
     else kids.push(el('p', { class: 'm3f-dim', text: 'No hay próximas fechas confirmadas.' }));
     if (view.past.length) kids.push(el('details', { class: 'm3f-cal-past' }, el('summary', { text: 'Semanas pasadas (' + view.past.length + ')' }), view.past.map(week)));
-    fill(host, kids); host.hidden = false;
+    fill(host, kids); host.hidden = false; var empty = $('m3fEsCalendarEmpty'); if (empty) empty.hidden = true;
   }
   /* ---------- listas de deseos de otros miembros (voluntario, solo lectura) ---------- */
   var MEM_ERR = {
@@ -1694,7 +1695,7 @@
       'Tus marcas NO se guardan solas: pulsa «Guardar progreso». Se guardan en tu cuenta de GEO ARMY (hace falta iniciar sesión), aparecen en todos tus dispositivos y se conservan al cerrar sesión. Nadie más puede ver ni cambiar tu colección. No dan recompensas.' + (IS_TEST ? ' En TEST se usa una cuenta sintética y un servidor simulado en este navegador.' : ''),
       'Si guardas desde dos dispositivos a la vez, nada se sobrescribe en silencio: la página te avisa de lo que cambió en el otro y conserva tus marcas pendientes para que las revises.',
       'Mientras no haya espíritus publicados (hoy, la colección de Infinite S1) se muestra «Próximamente»: no se inventan espíritus, cantidades, variantes, fechas ni ubicaciones. Todo dato (generación, disponibilidad, habilidad, ubicación, calendario) sale del catálogo y solo aparece si está confirmado.',
-      'Disponibilidad: «Disponible», «Próximamente» o «Retirado temporalmente». El calendario muestra cuándo llega, regresa o se retira un espíritu, siempre con fecha y fuente oficial.',
+      'Disponibilidad: «Disponible», «Próximamente» o «Retirado temporalmente». El calendario muestra cuándo llega, regresa o se retira un espíritu, con fecha y fuente identificada.',
       'Lista de deseos: marca «Deseado» en los espíritus que aún no tienes (lo que ya tienes no se puede desear, y al conseguirlo sale de la lista). Se guarda con «Guardar progreso» y puedes compartirla como imagen.',
       'Los espíritus nuevos se añaden desde el catálogo (data/espiritus.json) sin tocar la página. Cuando el catálogo cambia, tu progreso se conserva: las marcas de elementos retirados se guardan igualmente por si vuelven.'
     ];
@@ -1720,7 +1721,30 @@
       .catch(function () { S.catalog = null; showError(); });
   }
 
+  /* Presentation only: move existing nodes, preserve all handlers and the unsaved draft. */
+  var SECTION_CSS=".m3f-es-section-layout{display:grid;grid-template-columns:minmax(150px,182px) minmax(0,1fr);gap:16px;align-items:start;width:100%}\n.m3f-es-section-nav{position:sticky;top:84px;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #29364a;border-radius:14px;background:#111a29;min-width:0}\n.m3f-es-section-label{padding:5px 8px;font:700 10px/1.5 Inter,system-ui,sans-serif;color:#a7b8cc;letter-spacing:.08em;text-transform:uppercase}\n.m3f-es-section-nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;color:#c8d6e7;padding:11px 10px;min-height:44px;font:600 13px/1.3 Inter,system-ui,sans-serif;cursor:pointer}\n.m3f-es-section-nav button[aria-selected=\"true\"]{background:#173c3e;border-color:#28615e;color:#8ff4e3}\n.m3f-es-section-nav button:hover{background:#1b3040}.m3f-es-section-nav button:focus-visible{outline:2px solid #6de8d4;outline-offset:2px}\n.m3f-es-section-nav svg{width:17px;height:17px;flex:none}\n.m3f-es-section-pane{display:flex;flex-direction:column;gap:16px;min-width:0;width:100%}\n.m3f-es-section-pane[hidden],.m3f-es-calendar-empty[hidden]{display:none!important}\n.m3f-es-section-pane #m3fEsSave{position:sticky;top:78px;z-index:5}\n.m3f-es-section-pane #m3fEsSave .m3f-es-savecard{background:#101c2a}\n.m3f-es-calendar-empty{padding:24px 18px;border:1px solid #29364a;border-radius:14px;background:#111a29;color:#b9c8db}\n@media(max-width:900px){.m3f-es-section-layout{grid-template-columns:minmax(0,1fr);gap:10px}.m3f-es-section-nav{position:static;flex-direction:row;align-items:center;flex-wrap:wrap;padding:6px}.m3f-es-section-label{display:none}.m3f-es-section-nav button{flex:1 1 120px;justify-content:center}.m3f-es-section-pane #m3fEsSave{position:static}}\n";
+function setupSections(){
+  var main=$('m3fEsMain');
+  if(!main||$('m3fEsSectionNav'))return;
+  var style=document.createElement('style');style.id='gaf-espiritus-sections-style';style.textContent=SECTION_CSS;document.head.appendChild(style);
+  var layout=el('div',{class:'m3f-es-section-layout'}), nav=el('div',{id:'m3fEsSectionNav',class:'m3f-es-section-nav',role:'tablist','aria-label':'Secciones de Espíritus','aria-orientation':'vertical'});
+  var collection=el('div',{id:'m3fEsCollectionPane',class:'m3f-es-section-pane',role:'tabpanel','aria-labelledby':'m3fEsCollectionTab'});
+  var calendar=el('div',{id:'m3fEsCalendarPane',class:'m3f-es-section-pane',role:'tabpanel','aria-labelledby':'m3fEsCalendarTab'});
+  var empty=el('div',{id:'m3fEsCalendarEmpty',class:'m3f-es-calendar-empty',role:'status',text:'No hay fechas registradas para esta temporada.'});
+  var tabs=[el('button',{id:'m3fEsCollectionTab',type:'button',role:'tab','aria-controls':collection.id},icon('spark'),el('span',{text:'Colección'})),el('button',{id:'m3fEsCalendarTab',type:'button',role:'tab','aria-controls':calendar.id},icon('clock'),el('span',{text:'Calendario'}))];
+  function select(i,focus){
+    tabs.forEach(function(b,n){b.setAttribute('aria-selected',n===i?'true':'false');b.tabIndex=n===i?0:-1;});
+    collection.hidden=i!==0;calendar.hidden=i!==1;
+    if(i===1){empty.hidden=!$('m3fEsCal').hidden;empty.textContent=S.catalog?'No hay fechas registradas para esta temporada.':'El catálogo todavía no está disponible.';}
+    if(focus)tabs[i].focus();
+  }
+  nav.appendChild(el('span',{class:'m3f-es-section-label','aria-hidden':'true',text:'Espíritus'}));
+  tabs.forEach(function(b,i){b.addEventListener('click',function(){select(i,false);});b.addEventListener('keydown',function(e){var n=e.key==='Home'?0:e.key==='End'?1:/^Arrow(Up|Down|Left|Right)$/.test(e.key)?1-i:null;if(n!==null){e.preventDefault();select(n,true);}});nav.appendChild(b);});
+  ['m3fEsTools','m3fEsSave','m3fEsGrid','m3fEsState','m3fEsStats','m3fEsPending','m3fEsMembers'].forEach(function(id){var n=$(id);if(n)collection.appendChild(n);});
+  calendar.appendChild($('m3fEsCal'));calendar.appendChild(empty);layout.appendChild(nav);layout.appendChild(collection);layout.appendChild(calendar);main.appendChild(layout);select(0,false);
+}
   function init() {
+    setupSections();
     rules(); bindTools();
     $('m3fEsSeasons').addEventListener('keydown', onSeasonKeys);
     window.addEventListener('hashchange', function () {

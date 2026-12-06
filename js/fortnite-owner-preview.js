@@ -62,7 +62,7 @@
     if(html.split(old).length!==2||/<script\b/i.test(html)||!html.includes('</body>'))throw Error('unexpected_preview');
     const cfg=view==='espiritus'?'<script nonce="'+channel+'">window.GAF_SPIRITS_FEATURES='+JSON.stringify(SPIRITS_FEATURES)+';window.GAF_ASSET_BASE="https://geoarmy.tv/mundo-03/";window.GAF_SHARE_LOGO="https://geoarmy.tv/logo.png";<\/script>\n':'';
     return html.replace(old,"script-src 'nonce-"+channel+"'; form-action 'none'; base-uri 'none'")
-      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v=20261205-s1"><\/script>\n</body>');
+      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261205-tabs1':'20261205-s1')+'"><\/script>\n</body>');
   }
   async function trackerMessage(event){
     const d=event.data,port=event.ports&&event.ports[0];
