@@ -2754,6 +2754,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 500,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 281,
+      "usuario": "skky_de_nile",
+      "premio": "1,000 Pavos",
+      "cantidad": 1000,
+      "moneda": "pavos",
+      "evento": "Santa V.S. Grinch",
+      "fecha": "5/12/2026",
+      "creado": "2026-12-06T00:51:21.945Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 1000,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
