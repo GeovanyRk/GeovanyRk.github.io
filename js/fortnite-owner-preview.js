@@ -159,7 +159,13 @@
         return raw;
       };
       if(d.action==='link'||d.action==='unlink'){
-        await send('DELETE','/verify');
+        // Revoke temporary Epic proof only for OWNER; members cannot access OAuth.
+        // Confirm current server-side role, fail closed on RPC errors or stale frame roles.
+        const owner=await client.rpc('ga_is_my_owner_v1');
+        if(!active()||owner.error||typeof owner.data!=='boolean'||(owner.data?'owner':'member')!==frameRole)throw Error('session_changed');
+        const beforeRevoke=await client.auth.getSession();
+        if(!active()||beforeRevoke.error||beforeRevoke.data?.session?.access_token!==s.access_token)throw Error('session_changed');
+        if(owner.data===true)await send('DELETE','/verify');
         const beforeChange=await client.auth.getSession();
         if(!active()||beforeChange.error||beforeChange.data?.session?.access_token!==s.access_token)throw Error('session_changed');
       }
