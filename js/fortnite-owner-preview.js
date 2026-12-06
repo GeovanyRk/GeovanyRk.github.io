@@ -19,7 +19,23 @@
   const TRACKER_VIEWS=new Set(['mi-carrera','ranking','historial']);
   const LIVE_VIEWS=new Set([...TRACKER_VIEWS,'espiritus']);
   const ACTIONS=Object.freeze({profile:['GET','/profile','mi-carrera'],link:['POST','/link','mi-carrera'],unlink:['DELETE','/link','mi-carrera'],refresh:['POST','/refresh','mi-carrera'],leaderboard:['GET','/leaderboard','ranking'],history:['GET','/history','historial'],'verify-status':['GET','/verify','mi-carrera'],'verify-start':['POST','/verify','mi-carrera']});
-  let frameChannel=null,frameUser=null,requests=new Set();
+  let frameChannel=null,frameUser=null,frameRole=null,frameToken=null,requests=new Set();
+  let checkingVisibleAccess=false;
+  const afterEpic=view==='mi-carrera'&&new URLSearchParams(location.search).get('epic-return')==='1';
+  let refreshAccount=null, refreshUntil=0;
+  const refreshSeconds=uid=>refreshAccount===uid?Math.max(0,Math.ceil((refreshUntil-performance.now())/1000)):0;
+  function waitForRefresh(uid,seconds){
+    refreshUntil=Math.max(refreshAccount===uid?refreshUntil:0,performance.now()+seconds*1000);
+    refreshAccount=uid;
+  }
+  function refreshDelay(header,serverDate){
+    if(/^\d+$/u.test(header??'')){
+      const seconds=Number(header);
+      if(Number.isSafeInteger(seconds)&&seconds>0)return seconds;
+    }
+    const retry=Date.parse(header??''), reference=Date.parse(serverDate??'');
+    return Number.isFinite(retry)&&Number.isFinite(reference)?Math.max(1,Math.ceil((retry-reference)/1000)):60;
+  }
   function validResponse(action,d){
   const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
   const has=(x,k)=>Object.hasOwn(x,k);
@@ -60,7 +76,7 @@
  return !!d&&typeof d==='object'&&d.schema===1&&d.rankingEligible===false&&(
  (d.state==='link_required'&&d.epicName===null&&d.verifiedAt===null)||
  (['unverified','verified'].includes(d.state)&&typeof d.epicName==='string'&&d.epicName.trim().length>0&&d.epicName.length<=128&&
- (d.state==='unverified'?d.verifiedAt===null:typeof d.verifiedAt==='string'&&Number.isFinite(Date.parse(d.verifiedAt))&&Date.parse(d.verifiedAt)<=Date.now()+60000&&Date.now()-Date.parse(d.verifiedAt)<86400000)));
+ (d.state==='unverified'?d.verifiedAt===null:typeof d.verifiedAt==='string'&&Number.isFinite(Date.parse(d.verifiedAt))&&new Date(d.verifiedAt).toISOString()===d.verifiedAt)));
 }
   function validAuthorize(d){
  const prefix='https://www.epicgames.com/id/authorize?';
@@ -82,7 +98,7 @@
     if(html.split(old).length!==2||/<script\b/i.test(html)||!html.includes('</body>'))throw Error('unexpected_preview');
     const cfg=view==='espiritus'?'<script nonce="'+channel+'">window.GAF_SPIRITS_FEATURES='+JSON.stringify(SPIRITS_FEATURES)+';window.GAF_ASSET_BASE="https://geoarmy.tv/mundo-03/";window.GAF_SHARE_LOGO="https://geoarmy.tv/logo.png";<\/script>\n':'';
     return html.replace(old,"script-src 'nonce-"+channel+"'; form-action 'none'; base-uri 'none'")
-      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261205-tabs1':view==='mi-carrera'?'20261205-epic1':'20261205-s1')+'"><\/script>\n</body>');
+      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261205-tabs1':view==='mi-carrera'?'20261205-epic2':'20261205-s1')+'"><\/script>\n</body>');
   }
   async function trackerMessage(event){
     const d=event.data,port=event.ports&&event.ports[0];
@@ -114,18 +130,31 @@
       }
       // Request-only: never persist readings; only this frame receives the active response.
       const send=async(method,path,payload)=>{
+        if(path==='/refresh'&&refreshSeconds(uid)){
+          throw Object.assign(Error('Espera antes de actualizar de nuevo.'),{status:429,code:'REFRESH_RATE_LIMITED',known:true});
+        }
         const res=await fetch(TRACKER+path,{method,headers:{Accept:'application/json',Authorization:'Bearer '+s.access_token,...(payload?{'Content-Type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{}),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
         if(!active())throw Error('session_changed');
         if(!res.ok){
-          let msg=safeMessage(res.status,res.headers.get('Retry-After'));
-          if(path.startsWith('/verify')){let err;try{err=await res.json();}catch{}msg=epicError(err?.code,res.status,res.headers.get('Retry-After'));}
-          throw Object.assign(Error(msg),{status:res.status,known:true});
+          const retry=res.headers.get('Retry-After');
+          let msg=safeMessage(res.status,retry),code;
+          if(path.startsWith('/verify')||(path==='/refresh'&&res.status===429)){
+            let err;try{err=await res.json();}catch{}
+            if(path.startsWith('/verify'))msg=epicError(err?.code,res.status,retry);
+            else if(err?.code==='REFRESH_RATE_LIMITED'){
+              code=err.code;
+              waitForRefresh(uid,refreshDelay(retry,res.headers.get('Date')));
+            }
+          }
+          throw Object.assign(Error(msg),{status:res.status,known:true,code});
         }
         if(method==='DELETE'&&path==='/verify'){
           if(res.status!==204)throw Object.assign(Error('No se pudo retirar la verificación anterior.'),{known:true});
           return null;
         }
-        return res.json();
+        const raw=await res.json();
+        if((path==='/refresh'||path==='/link')&&raw.refresh?.polled===true)waitForRefresh(uid,60);
+        return raw;
       };
       if(d.action==='link'||d.action==='unlink'){
         await send('DELETE','/verify');
@@ -145,21 +174,27 @@
         window.location.assign(raw.authorizeUrl);return;
       }
       if(!validResponse(d.action,raw))throw Object.assign(Error('El Tracker devolvió un contrato de datos no compatible.'),{known:true});
-      if(shouldRead(d.action,raw)){
-        try{
+      let refreshDeferred=false;
+      if(shouldRead(d.action,raw)&&!(afterEpic&&d.action==='profile')){
+        if(refreshSeconds(uid)){
+          refreshDeferred=true;
+        }else try{
           const fresh=await send('POST','/refresh');
           if(!validResponse('refresh',fresh)||fresh.link.epicName!==raw.link.epicName)throw Object.assign(Error('El Tracker devolvió una lectura no compatible.'),{known:true});
           raw=d.action==='history'?fresh.history:fresh;
         }catch(e){
           if(e.status===401||e.status===403||e.message==='session_changed'||!active()||controller.signal.aborted||e.status===409||!e.known)throw e;
-          raw={...raw,sync:{...raw.sync,status:'error',error:{code:e.status===429?'RATE_LIMITED':'PROVIDER_ERROR',message:e.message}}};
+          if(e.code==='REFRESH_RATE_LIMITED')refreshDeferred=true;
+          else raw={...raw,sync:{...raw.sync,status:'error',error:{code:e.status===429?'RATE_LIMITED':'PROVIDER_ERROR',message:e.message}}};
         }
       }
       const current=await client.auth.getSession();
       if(!active()||current.error||current.data?.session?.user?.id!==uid||current.data?.session?.access_token!==s.access_token)throw Error('session_changed');
-      finish({ok:true,data:raw.sync?.error?.message?raw:displaySync(raw)});
+      finish({ok:true,data:raw.sync?.error?.message?raw:displaySync(raw),retryAfter:refreshSeconds(uid),refreshDeferred});
     }catch(e){
-      finish({ok:false,message:e?.message==='session_changed'?'La sesión cambió. Vuelve a entrar.':e?.known?e.message:'No se pudo conectar al Tracker. Reintenta.'});
+      if(e?.code==='REFRESH_RATE_LIMITED'&&active()){
+        finish({ok:false,code:e.code,retryAfter:refreshSeconds(uid)||60,message:'Espera antes de actualizar de nuevo.'});
+      }else finish({ok:false,message:e?.message==='session_changed'?'La sesión cambió. Vuelve a entrar.':e?.known?e.message:'No se pudo conectar al Tracker. Reintenta.'});
       if(!oauth&&(e?.status===401||e?.status===403)){++generation;clear();note(safeMessage(e.status),true);}
     }
     finally{clearTimeout(timer);requests.delete(controller);}
@@ -265,7 +300,7 @@
   }
   if(root&&view==='espiritus')window.addEventListener('message',spiritsMessage);
   function clear(){
-    requests.forEach(c=>c.abort());requests.clear();frameChannel=null;frameUser=null;
+    requests.forEach(c=>c.abort());requests.clear();frameChannel=null;frameUser=null;frameRole=null;frameToken=null;
     if(portal){
       portal.removeAttribute('href');
       portal.setAttribute('aria-disabled','true');
@@ -294,15 +329,16 @@
       return html.slice(0,a+open.length)+json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+html.slice(b);
     }catch{return html;}
   }
-  async function refresh(){
-    const g=++generation;
-    clear();note('Comprobando acceso anticipado…',false);
+  async function refresh({keepFrame=false}={}){
+    const previous=keepFrame?frame:null;
+    let g=previous?generation:++generation;
+    if(!previous){clear();note('Comprobando acceso anticipado…',false);}
     try{
       const first=await client.auth.getSession();
       if(g!==generation)return;
       const session=first.data&&first.data.session;
       if(first.error||!session||!session.user||!session.access_token){
-        note('Mundo 03 · Próximamente. Inicia sesión desde la portada para entrar.',true);return;
+        clear();note('Mundo 03 · Próximamente. Inicia sesión desde la portada para entrar.',true);return;
       }
       const result=await client.functions.invoke(FN,{body:{view},headers:{Authorization:'Bearer '+session.access_token}});
       if(g!==generation)return;
@@ -321,7 +357,10 @@
         portal.removeAttribute('aria-disabled');
         portal.classList.remove('m3f-entry--locked');
         const s=portal.querySelector('.m3f-status');if(s)s.textContent=member?'ABIERTO':'ACCESO OWNER';
-      }else if(root&&typeof result.data.html==='string'&&result.data.html.startsWith('<!DOCTYPE html>')){
+      }else if(root&&result.data.allowed!==false&&typeof result.data.html==='string'&&result.data.html.startsWith('<!DOCTYPE html>')){
+        const nextRole=result.data.role??null;
+        if(previous&&previous===frame&&frameUser===session.user.id&&frameRole===nextRole)return;
+        if(previous){g=++generation;clear();}
         const pageHtml=await withServerCatalog(result.data.html);
         if(g!==generation)return;
         frame=document.createElement('iframe');
@@ -333,10 +372,12 @@
         frame.className='gaf-owner-frame';
         frameChannel=live?Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join(''):null;
         frameUser=session.user.id;
+        frameRole=nextRole;
+        frameToken=session.access_token;
         frame.srcdoc=live?liveHtml(pageHtml,frameChannel):pageHtml;
         document.body.appendChild(frame);
         root.hidden=true;
-      }else note('Mundo 03 · Próximamente.',true);
+      }else {clear();note('Mundo 03 · Próximamente.',true);}
     }catch(e){if(g===generation){clear();note('Acceso no disponible. Inténtalo de nuevo.',true);}}
   }
   function start(){
@@ -348,11 +389,16 @@
       if(retry)retry.addEventListener('click',refresh);
       client.auth.onAuthStateChange((event,s)=>{
         if(event==='INITIAL_SESSION')return;
+        if(event==='SIGNED_IN'&&frame&&s?.user?.id===frameUser&&s.access_token===frameToken)return;
         ++generation;clear();
         if(!s||event==='SIGNED_OUT'){note('Mundo 03 · Próximamente. Inicia sesión desde la portada para entrar.',true);return;}
         setTimeout(refresh,0);
       });
-      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+      document.addEventListener('visibilitychange',async()=>{
+        if(document.visibilityState!=='visible'||checkingVisibleAccess)return;
+        checkingVisibleAccess=true;
+        try{await refresh({keepFrame:true});}finally{checkingVisibleAccess=false;}
+      });
       refresh();
     }catch(e){clear();note('No se pudo comprobar el acceso.',true);}
   }

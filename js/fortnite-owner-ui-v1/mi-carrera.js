@@ -187,11 +187,20 @@
       mc.port1.onmessage=e=>{
         finish();
         const data=e.data;
-        if(!data||data.ok!==true){reject(new Error(data?.message||'Tracker no disponible.'));return;}
+        if(!data||data.ok!==true){
+          const error=new Error(data?.message||'Tracker no disponible.');
+          if(data?.code==='REFRESH_RATE_LIMITED'){
+            error.code=data.code;
+            error.retryAfter=data.retryAfter;
+          }
+          reject(error);return;
+        }
         const raw=data.data;
         if(action==='profile'||action==='link'||action==='unlink'||action==='refresh'){
           lastProfile=NS.normalizeProfile(raw);lastProfile.source='gateway';
           if(!lastProfile.scopes.season)lastProfile.battlePass=null;
+          lastProfile.refreshWaitSeconds=data.retryAfter;
+          lastProfile.refreshDeferred=data.refreshDeferred===true;
           resolve(lastProfile);
         }else resolve(raw);
       };
@@ -224,7 +233,23 @@
   var $ = function (id) { return document.getElementById(id); };
   var adapter = FN.adapters.gateway && FN.adapters.gateway.enabled ? FN.adapters.gateway : (FN.adapters.mock || null);
 
-  var S = { profile: null, scope: 'season', busy: null, confirmUnlink: false, linkError: '', draft: '', actionError: '', verification: null, verificationAllowed: false, verificationError: '' };
+  var S = { profile: null, scope: 'season', busy: null, confirmUnlink: false, linkError: '', draft: '', actionError: '', verification: null, verificationAllowed: false, verificationError: '', refreshUntil: 0, refreshDeferred: false };
+  var refreshTimer;
+  function refreshSeconds() { return Math.max(0, Math.ceil((S.refreshUntil-performance.now())/1000)); }
+  function refreshWaitLabel(seconds) { return 'Disponible en ' + seconds + ' s'; }
+  function setRefreshWait(seconds,deferred) {
+    if (!Number.isSafeInteger(seconds) || seconds < 1) return;
+    S.refreshUntil = Math.max(S.refreshUntil, performance.now()+seconds*1000);
+    S.refreshDeferred = S.refreshDeferred || deferred;
+    if (refreshTimer) return;
+    refreshTimer = setInterval(function () {
+      var remaining=refreshSeconds(), label=$('m3fRefreshWait');
+      if (remaining && label) label.textContent=refreshWaitLabel(remaining);
+      if (!remaining) {
+        clearInterval(refreshTimer); refreshTimer=null; S.refreshDeferred=false; render();
+      }
+    },1000);
+  }
   try { var sv = localStorage.getItem('m3f:carrera:scope'); if (sv === 'season' || sv === 'lifetime') S.scope = sv; } catch (e) { /* sin almacenamiento */ }
 
   /* ---------- utilidades DOM ---------- */
@@ -286,7 +311,10 @@
     verified: { tone: 'ok', text: 'Verificada', ico: 'shield' }
   };
   // La vinculación/verificación del origen de prueba son SIMULADAS: se dice siempre que el perfil es sintético.
-  function proofState(p) { return !p.synthetic&&p.link.state!=='none'&&S.verification&&S.verification.state==='verified'&&Date.now()-Date.parse(S.verification.verifiedAt)<86400000?'verified':p.synthetic?p.link.state:p.link.state==='none'?'none':'unverified'; }
+  function proofState(p) {
+    if(p.synthetic||p.link.state==='none')return p.link.state;
+    return S.verification?.state==='verified'&&S.verification.epicName===p.link.epicName?'verified':'unverified';
+  }
   function verifText(p) { return VERIF[proofState(p)].text + (p.synthetic && p.link.state === 'verified' ? ' (simulada)' : ''); }
   // Estado ACTUAL de acceso a las estadísticas (no confundir con la última sincronización correcta).
   var ACCESS = {
@@ -296,6 +324,7 @@
     private: { tone: 'priv', ico: 'lock', text: 'Estadísticas privadas' },
     stale: { tone: 'warn', ico: 'clock', text: 'Datos desactualizados' },
     error: { tone: 'err', ico: 'alert', text: 'Error de API' },
+    waiting: { tone: 'info', ico: 'clock', text: 'En espera para actualizar' },
     unavailable: { tone: 'idle', ico: 'info', text: 'Sin datos todavía' }
   };
   function chip(tone, ico, text) { return el('span', { class: 'm3f-chip m3f-tone-' + tone }, icon(ico), el('span', { text: text })); }
@@ -322,6 +351,8 @@
     var hint = ' Puedes volver a intentarlo desde la tarjeta «Sincronización».';
     if (S.actionError) {
       b = { tone: 'err', ico: 'alert', title: 'No se pudo completar la acción', text: S.actionError };
+    } else if (v.access === 'waiting') {
+      b = { tone: 'info', ico: 'clock', title: 'Próxima actualización', text: 'Podrás volver a consultar tus estadísticas cuando termine la espera indicada en Sincronización.' };
     } else if (v.access === 'error') {
       b = { tone: 'err', ico: 'alert', title: 'Error de API',
         text: (p.sync.error ? p.sync.error.message + ' ' : '') + (v.hasData ? 'Mostramos los últimos datos guardados; la última sincronización correcta fue ' + last + '.' : 'Todavía no hay ninguna sincronización correcta ni datos que mostrar.') + hint };
@@ -389,14 +420,14 @@
 
   /* ---------- Sincronización: acceso ACTUAL ≠ última sincronización CORRECTA ---------- */
   function renderSync(p, v) {
-    var ac = ACCESS[v.access], busy = !!S.busy;
+    var ac = ACCESS[v.access], busy = !!S.busy, remaining = refreshSeconds();
     var origin = p.source === 'mock' ? 'Datos de prueba (TEST)' : p.source === 'gateway' ? 'Gateway del Fortnite Tracker' : p.source;
     var ok = p.sync.lastUpdated
       ? [FN.fmt.date(p.sync.lastUpdated), el('span', { class: 'm3f-dim', text: ' · ' + FN.fmt.ago(v.ageMs) })]
       : el('span', { class: 'm3f-dim', text: v.linked ? 'Ninguna todavía' : '—' });
     // El último intento solo se muestra si aporta algo distinto de la última correcta.
     var showAttempt = v.linked && p.sync.lastAttempt && p.sync.lastAttempt !== p.sync.lastUpdated && v.access !== 'syncing';
-    var attemptResult = v.access === 'error' ? 'falló' : v.access === 'private' ? 'sin acceso: estadísticas privadas' : 'correcto';
+    var attemptResult = v.access === 'waiting' ? 'en espera' : v.access === 'error' ? 'falló' : v.access === 'private' ? 'sin acceso: estadísticas privadas' : 'correcto';
     var label = v.access === 'error' ? 'Reintentar' : v.access === 'private' ? 'Volver a comprobar' : 'Actualizar ahora';
     fill($('m3fSync'),
       el('h2', { class: 'm3f-card-title' }, 'Sincronización'),
@@ -405,8 +436,9 @@
         el('div', {}, el('dt', { text: 'Última sincronización correcta' }), el('dd', {}, ok)),
         showAttempt ? el('div', {}, el('dt', { text: 'Último intento' }), el('dd', {}, FN.fmt.date(p.sync.lastAttempt), el('span', { class: 'm3f-dim', text: ' · ' + attemptResult }))) : null,
         el('div', {}, el('dt', { text: 'Origen' }), el('dd', { text: origin }))),
-      el('button', { type: 'button', id: 'm3fRefresh', class: 'm3f-btn m3f-btn-ghost m3f-btn-block', disabled: !v.linked || busy, onclick: doRefresh },
-        icon('sync'), el('span', { text: S.busy === 'refresh' ? 'Actualizando…' : label })));
+      el('button', { type: 'button', id: 'm3fRefresh', class: 'm3f-btn m3f-btn-ghost m3f-btn-block', disabled: !v.linked || busy || remaining > 0, onclick: doRefresh },
+        icon('sync'), remaining && v.linked ? el('span',{id:'m3fRefreshWait',text:refreshWaitLabel(remaining)}) :
+          el('span', { text: S.busy === 'refresh' ? 'Actualizando…' : label })));
   }
 
   /* ---------- Selector temporada / histórico ---------- */
@@ -487,6 +519,7 @@
       return;
     }
     var v = FN.deriveView(p);
+    if (v.linked && S.refreshDeferred && refreshSeconds() && !S.busy) v.access='waiting';
     renderHero(p, v); renderBanner(p, v); renderLink(p, v); renderSync(p, v); renderTabs(); renderStats(p, v);
     $('m3fFine').textContent = (p.synthetic ? 'Todos los datos de esta página son sintéticos (TEST) y no corresponden a ninguna cuenta real. ' : '')
       + 'Solo se muestran las estadísticas que proporciona la API de Fortnite.';
@@ -497,22 +530,32 @@
   function run(kind, fn, okMsg) {
     if (S.busy) return;
     if (!adapter) { S.actionError = 'No hay ningún origen de datos configurado.'; return render(); }
-    S.busy = kind; S.actionError = ''; S.verification = null; S.verificationError = ''; render();
+    S.busy = kind; S.actionError = '';
+    if(kind!=='refresh'){S.verification=null;S.verificationError='';}
+    render();
     fn().then(async function(p){
-      if((!S.profile||kind==='link')&&!p.scopes.season&&p.scopes.lifetime)S.scope='lifetime';
+      if((!S.profile||kind==='link'||!(S.profile.scopes.season||S.profile.scopes.lifetime))&&!p.scopes.season&&p.scopes.lifetime)S.scope='lifetime';
+      if(kind==='refresh'&&!p.refreshDeferred)S.refreshDeferred=false;
+      setRefreshWait(p.refreshWaitSeconds,p.refreshDeferred);
       S.profile=p;S.confirmUnlink=false;S.linkError='';render();
-      if(!p.synthetic&&typeof adapter.verificationStatus==='function'){
+      if(kind!=='refresh'&&!p.synthetic&&typeof adapter.verificationStatus==='function'){
         try{var v=await adapter.verificationStatus();S.verificationAllowed=v.allowed===true;S.verification=S.verificationAllowed?v.verification:null;}
         catch(e){S.verificationError=(e&&e.message)||'No se pudo consultar la verificación.';}
       }
       S.busy=null;render();if(okMsg)announce(okMsg(p));
     })
       .catch(function (e) {
-        S.busy = null; S.actionError = (e && e.message) || 'Error desconocido.'; render(); announce(S.actionError);
+        S.busy = null;
+        if(e?.code==='REFRESH_RATE_LIMITED'){
+          setRefreshWait(e.retryAfter||60,true);
+          render();announce('La actualización estará disponible cuando termine la espera.');
+          return;
+        }
+        S.actionError = (e && e.message) || 'Error desconocido.'; render(); announce(S.actionError);
       });
   }
   function load() { S.actionError = ''; run('load', function () { return adapter.getProfile(); }); }
-  function doRefresh() { run('refresh', function () { return adapter.refresh(); }, function (p) { return 'Estado: ' + ACCESS[FN.deriveView(p).access].text; }); }
+  function doRefresh() { if(refreshSeconds())return; run('refresh', function () { return adapter.refresh(); }, function (p) { return 'Estado: ' + ACCESS[FN.deriveView(p).access].text; }); }
   function doVerify(){
     if(S.busy||!S.verificationAllowed||S.verification?.state!=='unverified')return;
     S.busy='verify';S.verificationError='';render();
