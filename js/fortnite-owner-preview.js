@@ -3,7 +3,7 @@
   'use strict';
   const RELEASE="6fc6f2d22364e0f726056c993c6a388d38b98f90";
   // Guardado de Espíritus por cuenta: SOLO se activa cuando el propietario autoriza y se aplican las migraciones 001→002→003 (wishlist: +004, members: +005).
-  const SPIRITS_FEATURES=Object.freeze({enabled:false,wishlist:false,members:false});
+  const SPIRITS_FEATURES=Object.freeze({enabled:true,wishlist:true,members:true});
   const FN='geoarmy-fortnite-owner-preview';
   const portal=document.getElementById('gafOwnerPortal');
   const root=document.getElementById('gafOwnerPreview');
@@ -62,7 +62,7 @@
     if(html.split(old).length!==2||/<script\b/i.test(html)||!html.includes('</body>'))throw Error('unexpected_preview');
     const cfg=view==='espiritus'?'<script nonce="'+channel+'">window.GAF_SPIRITS_FEATURES='+JSON.stringify(SPIRITS_FEATURES)+';window.GAF_ASSET_BASE="https://geoarmy.tv/mundo-03/";window.GAF_SHARE_LOGO="https://geoarmy.tv/logo.png";<\/script>\n':'';
     return html.replace(old,"script-src 'nonce-"+channel+"'; form-action 'none'; base-uri 'none'")
-      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js"><\/script>\n</body>');
+      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v=20261205-s1"><\/script>\n</body>');
   }
   async function trackerMessage(event){
     const d=event.data,port=event.ports&&event.ports[0];
@@ -226,6 +226,21 @@
     if(message)message.textContent=text;
     if(retry)retry.hidden=!again;
   }
+  // Espíritus: el catálogo vigente vive en el servidor (importado de FN Api). Se lee con la sesión del miembro (candado de acceso en la base de datos)
+  // y se coloca en el HTML antes de crear el iframe aislado; si falla, la vista usa su catálogo mínimo incrustado.
+  async function withServerCatalog(html){
+    if(view!=='espiritus'||SPIRITS_FEATURES.enabled!==true)return html;
+    try{
+      const res=await client.rpc('spirit_catalog_v1');
+      const cat=res&&!res.error&&res.data&&res.data.catalog;
+      if(!cat||typeof cat!=='object'||cat.schema!==3||!Array.isArray(cat.seasons))return html;
+      const json=JSON.stringify(cat);
+      if(json.length>1500000)return html;
+      const open='<div id="gafCatalog" hidden>',a=html.indexOf(open),b=a<0?-1:html.indexOf('</div>',a);
+      if(a<0||b<0||html.indexOf(open,a+1)>=0)return html;
+      return html.slice(0,a+open.length)+json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+html.slice(b);
+    }catch{return html;}
+  }
   async function refresh(){
     const g=++generation;
     clear();note('Comprobando acceso anticipado…',false);
@@ -254,6 +269,8 @@
         portal.classList.remove('m3f-entry--locked');
         const s=portal.querySelector('.m3f-status');if(s)s.textContent=member?'ABIERTO':'ACCESO OWNER';
       }else if(root&&typeof result.data.html==='string'&&result.data.html.startsWith('<!DOCTYPE html>')){
+        const pageHtml=await withServerCatalog(result.data.html);
+        if(g!==generation)return;
         frame=document.createElement('iframe');
         frame.title='GEO ARMY · Mundo 03 Fortnite';
         const live=LIVE_VIEWS.has(view);
@@ -263,7 +280,7 @@
         frame.className='gaf-owner-frame';
         frameChannel=live?Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join(''):null;
         frameUser=session.user.id;
-        frame.srcdoc=live?liveHtml(result.data.html,frameChannel):result.data.html;
+        frame.srcdoc=live?liveHtml(pageHtml,frameChannel):pageHtml;
         document.body.appendChild(frame);
         root.hidden=true;
       }else note('Mundo 03 · Próximamente.',true);
