@@ -385,12 +385,11 @@
         clear();note('Mundo 03 · Próximamente. Esta sección aún no está abierta.',true);return;
       }
       if(portal&&result.data.allowed===true){
-        // Miembro (modo PUBLIC) y OWNER entran al mismo escenario; solo cambia la etiqueta.
-        const member=result.data.role==='member';
+        // Toda sesión autorizada entra al mismo escenario; el rol no se anuncia en la portada.
         portal.href='/mundo-03/index.html';
         portal.removeAttribute('aria-disabled');
         portal.classList.remove('m3f-entry--locked');
-        const s=portal.querySelector('.m3f-status');if(s)s.textContent=member?'ABIERTO':'ACCESO OWNER';
+        const s=portal.querySelector('.m3f-status');if(s)s.textContent='ABIERTO';
       }else if(root&&result.data.allowed!==false&&typeof result.data.html==='string'&&result.data.html.startsWith('<!DOCTYPE html>')){
         const nextRole=result.data.role??null;
         if(previous&&previous===frame&&frameUser===session.user.id&&frameRole===nextRole)return;
