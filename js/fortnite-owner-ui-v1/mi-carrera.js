@@ -200,7 +200,7 @@
       catch(e){finish();reject(new Error('No se pudo conectar al Tracker.'));}
     });
   }
-  NS.adapters.gateway={id:'gateway',enabled:true,getProfile:()=>request('profile'),link:epicName=>request('link',{epicName}),unlink:()=>request('unlink'),refresh:()=>request('refresh'),getLeaderboard:()=>request('leaderboard'),getHistory:()=>request('history')};
+  NS.adapters.gateway={id:'gateway',enabled:true,getProfile:()=>request('profile'),link:epicName=>request('link',{epicName}),unlink:()=>request('unlink'),refresh:()=>request('refresh'),getLeaderboard:()=>request('leaderboard'),getHistory:()=>request('history'),verificationStatus:()=>request('verify-status'),startEpicVerification:()=>request('verify-start')};
   document.addEventListener('click',e=>{
     const a=e.target.closest?.('a[href]');
     if(a&&/^(?:mi-carrera|ranking|historial|espiritus|index)\.html$/.test(a.getAttribute('href')))a.target='_top';
@@ -211,7 +211,7 @@
       label.textContent='Infinite S1 · Pendiente de sincronización';
     }
     const fine=document.getElementById('m3fFine');
-    if(fine)fine.textContent+=' · Vinculación informativa por nombre, sin verificar. Las lecturas son temporales y el vínculo puede caducar tras 24 h sin actividad o un reinicio.';
+    if(fine)fine.textContent+=' · La vinculación por nombre no prueba propiedad. La verificación Epic, si está disponible, es independiente y temporal. Las lecturas son temporales; el vínculo puede caducar tras 24 h sin actividad o un reinicio.';
   });
 })();
 ;
@@ -224,7 +224,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var adapter = FN.adapters.gateway && FN.adapters.gateway.enabled ? FN.adapters.gateway : (FN.adapters.mock || null);
 
-  var S = { profile: null, scope: 'season', busy: null, confirmUnlink: false, linkError: '', draft: '', actionError: '' };
+  var S = { profile: null, scope: 'season', busy: null, confirmUnlink: false, linkError: '', draft: '', actionError: '', verification: null, verificationAllowed: false, verificationError: '' };
   try { var sv = localStorage.getItem('m3f:carrera:scope'); if (sv === 'season' || sv === 'lifetime') S.scope = sv; } catch (e) { /* sin almacenamiento */ }
 
   /* ---------- utilidades DOM ---------- */
@@ -286,7 +286,8 @@
     verified: { tone: 'ok', text: 'Verificada', ico: 'shield' }
   };
   // La vinculación/verificación del origen de prueba son SIMULADAS: se dice siempre que el perfil es sintético.
-  function verifText(p) { return VERIF[p.link.state].text + (p.synthetic && p.link.state === 'verified' ? ' (simulada)' : ''); }
+  function proofState(p) { return !p.synthetic&&p.link.state!=='none'&&S.verification&&S.verification.state==='verified'&&Date.now()-Date.parse(S.verification.verifiedAt)<86400000?'verified':p.synthetic?p.link.state:p.link.state==='none'?'none':'unverified'; }
+  function verifText(p) { return VERIF[proofState(p)].text + (p.synthetic && p.link.state === 'verified' ? ' (simulada)' : ''); }
   // Estado ACTUAL de acceso a las estadísticas (no confundir con la última sincronización correcta).
   var ACCESS = {
     none: { tone: 'idle', ico: 'link', text: 'Sin datos' },
@@ -306,7 +307,7 @@
     var acc = $('m3fAccount');
     acc.textContent = name || 'Ninguna cuenta de Epic Games vinculada';
     acc.classList.toggle('is-empty', !name);
-    var vf = VERIF[p.link.state], ac = ACCESS[v.access];
+    var vf = VERIF[proofState(p)], ac = ACCESS[v.access];
     fill($('m3fChips'),
       p.synthetic ? el('span', { class: 'm3f-chip m3f-tone-test', title: 'Ningún dato de esta página es real' }, icon('flask'), el('span', { text: 'TEST · datos sintéticos' })) : null,
       chip(vf.tone, vf.ico, verifText(p)),
@@ -361,16 +362,19 @@
         el('button', { type: 'submit', class: 'm3f-btn m3f-btn-primary', disabled: busy }, S.busy === 'link' ? 'Vinculando…' : (p.synthetic ? 'Vincular (simulado)' : 'Vincular cuenta')));
       return fill(box, head, simNote, form);
     }
-    var vf = VERIF[p.link.state];
+    var vf = VERIF[proofState(p)];
     var row = el('div', { class: 'm3f-linked' },
       el('div', { class: 'm3f-avatar m3f-avatar-sm', 'aria-hidden': 'true', text: p.link.epicName.trim().charAt(0).toUpperCase() }),
       el('div', { class: 'm3f-linked-text' }, el('strong', { class: 'm3f-linked-name', text: p.link.epicName }), chip(vf.tone, vf.ico, verifText(p))));
     var note = el('p', { class: 'm3f-help', text: p.synthetic
       ? (p.link.state === 'verified' ? 'Verificación simulada: no se ha comprobado nada con Epic Games.' : 'Vinculación simulada. La verificación también lo será.')
-      : (p.link.state === 'verified' ? 'Hemos confirmado que esta cuenta es tuya.' : 'Aún no hemos confirmado que esta cuenta sea tuya.') });
+      : (proofState(p) === 'verified' ? 'Propiedad de cuenta Epic comprobada para esta sesión (máximo 24 h). No habilita el ranking.' : 'Aún no hemos confirmado que esta cuenta sea tuya.') });
     var actions = el('div', { class: 'm3f-actions' });
-    if (p.link.state === 'unverified' && typeof adapter.verify === 'function')
-      actions.appendChild(el('button', { type: 'button', class: 'm3f-btn m3f-btn-primary', disabled: busy, onclick: doVerify }, S.busy === 'verify' ? 'Verificando…' : (p.synthetic ? 'Verificar (simulado)' : 'Verificar cuenta')));
+    if(!p.synthetic && S.verificationAllowed && S.verification && S.verification.state==='unverified')
+      actions.appendChild(el('button',{type:'button',id:'m3fEpicVerify',class:'m3f-btn m3f-btn-primary',disabled:busy,onclick:doVerify},S.busy==='verify'?'Abriendo Epic…':'Verificar con Epic Games'));
+    if(S.verificationAllowed && S.verification && S.verification.state==='link_required')
+      actions.appendChild(el('p',{class:'m3f-help',text:'Epic necesita que el Tracker resuelva tu cuenta antes de verificarla.'}));
+    if(S.verificationError)actions.appendChild(el('p',{class:'m3f-help is-error',role:'status',text:S.verificationError}));
     if (!S.confirmUnlink) {
       actions.appendChild(el('button', { type: 'button', class: 'm3f-btn m3f-btn-ghost', disabled: busy, onclick: function () { S.confirmUnlink = true; render(); var b = $('m3fUnlinkNo'); if (b) b.focus(); } }, p.synthetic ? 'Desvincular (simulado)' : 'Desvincular'));
       return fill(box, head, simNote, row, note, actions);
@@ -493,15 +497,28 @@
   function run(kind, fn, okMsg) {
     if (S.busy) return;
     if (!adapter) { S.actionError = 'No hay ningún origen de datos configurado.'; return render(); }
-    S.busy = kind; S.actionError = ''; render();
-    fn().then(function (p) { if ((!S.profile || kind === 'link') && !p.scopes.season && p.scopes.lifetime) S.scope = 'lifetime'; S.profile = p; S.busy = null; S.confirmUnlink = false; S.linkError = ''; render(); if (okMsg) announce(okMsg(p)); })
+    S.busy = kind; S.actionError = ''; S.verification = null; S.verificationError = ''; render();
+    fn().then(async function(p){
+      if((!S.profile||kind==='link')&&!p.scopes.season&&p.scopes.lifetime)S.scope='lifetime';
+      S.profile=p;S.confirmUnlink=false;S.linkError='';render();
+      if(!p.synthetic&&typeof adapter.verificationStatus==='function'){
+        try{var v=await adapter.verificationStatus();S.verificationAllowed=v.allowed===true;S.verification=S.verificationAllowed?v.verification:null;}
+        catch(e){S.verificationError=(e&&e.message)||'No se pudo consultar la verificación.';}
+      }
+      S.busy=null;render();if(okMsg)announce(okMsg(p));
+    })
       .catch(function (e) {
         S.busy = null; S.actionError = (e && e.message) || 'Error desconocido.'; render(); announce(S.actionError);
       });
   }
   function load() { S.actionError = ''; run('load', function () { return adapter.getProfile(); }); }
   function doRefresh() { run('refresh', function () { return adapter.refresh(); }, function (p) { return 'Estado: ' + ACCESS[FN.deriveView(p).access].text; }); }
-  function doVerify() { run('verify', function () { return adapter.verify(); }, function () { return 'Cuenta verificada'; }); }
+  function doVerify(){
+    if(S.busy||!S.verificationAllowed||S.verification?.state!=='unverified')return;
+    S.busy='verify';S.verificationError='';render();
+    adapter.startEpicVerification().then(function(r){if(!r||r.started!==true)throw Error('Verificación no disponible.');announce('Abriendo Epic Games…');})
+      .catch(function(e){S.busy=null;S.verificationError=e?.message||'No se pudo abrir Epic.';render();announce(S.verificationError);});
+  }
   function doUnlink() { run('unlink', function () { return adapter.unlink(); }, function () { return 'Cuenta desvinculada'; }); }
   function doLink(raw) {
     var name = String(raw || '').replace(/\s+/g, ' ').trim();

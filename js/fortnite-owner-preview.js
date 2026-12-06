@@ -18,7 +18,7 @@
   const TRACKER='https://geoarmy.duckdns.org/api/fortnite/v1';
   const TRACKER_VIEWS=new Set(['mi-carrera','ranking','historial']);
   const LIVE_VIEWS=new Set([...TRACKER_VIEWS,'espiritus']);
-  const ACTIONS=Object.freeze({profile:['GET','/profile','mi-carrera'],link:['POST','/link','mi-carrera'],unlink:['DELETE','/link','mi-carrera'],refresh:['POST','/refresh','mi-carrera'],leaderboard:['GET','/leaderboard','ranking'],history:['GET','/history','historial']});
+  const ACTIONS=Object.freeze({profile:['GET','/profile','mi-carrera'],link:['POST','/link','mi-carrera'],unlink:['DELETE','/link','mi-carrera'],refresh:['POST','/refresh','mi-carrera'],leaderboard:['GET','/leaderboard','ranking'],history:['GET','/history','historial'],'verify-status':['GET','/verify','mi-carrera'],'verify-start':['POST','/verify','mi-carrera']});
   let frameChannel=null,frameUser=null,requests=new Set();
   function validResponse(action,d){
   const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -26,7 +26,7 @@
   const date=x=>x===null||(typeof x==='string'&&Number.isFinite(Date.parse(x)));
   const stats=x=>object(x)&&['wins','kills','matches','deaths','kd','winRate','minutesPlayed'].every(k=>has(x,k)&&(x[k]===null||(typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>=0&&(['kd','winRate'].includes(k)||Number.isInteger(x[k]))&&(k!=='winRate'||x[k]<=100))));
   const scope=x=>x===null||(object(x)&&typeof x.label==='string'&&stats(x.overall)&&object(x.modes)&&Object.keys(x.modes).every(k=>['solo','duo','trio','squad','ltm'].includes(k)&&stats(x.modes[k]))&&typeof x.observedAt==='string'&&date(x.observedAt)&&has(x,'sourceModifiedAt')&&date(x.sourceModifiedAt));
-  const common=x=>object(x)&&x.schema===1&&x.source==='gateway'&&x.synthetic===false&&object(x.sync)&&['idle','syncing','ok','stale','error'].includes(x.sync.status)&&date(x.sync.lastUpdated)&&date(x.sync.lastAttempt)&&(!has(x.sync,'error')||(object(x.sync.error)&&['RATE_LIMITED','PROVIDER_ERROR','LOCAL_BUSY'].includes(x.sync.error.code)))&&object(x.availability)&&['unlinked','pending','resolved'].includes(x.availability.identity)&&['pending','available'].includes(x.availability.season)&&['pending','available'].includes(x.availability.lifetime)&&[null,'transition_unconfirmed','provider_pending'].includes(x.availability.seasonReason)&&['unconfigured','ready','pending','RATE_LIMITED','PROVIDER_ERROR','LOCAL_BUSY'].includes(x.availability.provider)&&['request_only','volatile_authorized'].includes(x.availability.retention)&&x.availability.epicOAuth==='pending_brand_approval';
+  const common=x=>object(x)&&x.schema===1&&x.source==='gateway'&&x.synthetic===false&&object(x.sync)&&['idle','syncing','ok','stale','error'].includes(x.sync.status)&&date(x.sync.lastUpdated)&&date(x.sync.lastAttempt)&&(!has(x.sync,'error')||(object(x.sync.error)&&['RATE_LIMITED','PROVIDER_ERROR','LOCAL_BUSY'].includes(x.sync.error.code)))&&object(x.availability)&&['unlinked','pending','resolved'].includes(x.availability.identity)&&['pending','available'].includes(x.availability.season)&&['pending','available'].includes(x.availability.lifetime)&&[null,'transition_unconfirmed','provider_pending'].includes(x.availability.seasonReason)&&['unconfigured','ready','pending','RATE_LIMITED','PROVIDER_ERROR','LOCAL_BUSY'].includes(x.availability.provider)&&['request_only','volatile_authorized'].includes(x.availability.retention)&&typeof x.availability.epicOAuth==='string'&&x.availability.epicOAuth.length<=80;
   const link=x=>object(x.link)&&x.privacy===null&&((x.link.state==='none'&&x.link.epicName===null&&x.availability.identity==='unlinked')||(x.link.state==='unverified'&&typeof x.link.epicName==='string'&&x.link.epicName.trim().length>0&&['pending','resolved'].includes(x.availability.identity)));
   const history=x=>common(x)&&link(x)&&Array.isArray(x.seasons)&&x.seasons.length<=1&&x.seasons.every(s=>object(s)&&s.id==='infinite-s1'&&typeof s.label==='string'&&s.status==='current'&&s.completeness==='provisional'&&s.basis==='season'&&date(s.startedAt)&&date(s.recordedTo)&&s.recordedFrom===null&&Array.isArray(s.series)&&s.series.length===0&&['pending','available'].includes(s.availability)&&scope(s.scope)&&(s.scope===null||(x.availability.season==='available'&&s.availability==='available'&&x.link.state==='unverified')));
   if(!common(d))return false;
@@ -56,18 +56,39 @@
   if(!code)return d;
   return {...d,sync:{...d.sync,error:{code,message:code==='RATE_LIMITED'?'Límite de consultas. Respeta el intervalo de actualización.':code==='LOCAL_BUSY'?'El Tracker está ocupado. Inténtalo más tarde.':'El proveedor no devolvió estadísticas. Inténtalo más tarde.'}}};
 }
+  function validVerification(d){
+ return !!d&&typeof d==='object'&&d.schema===1&&d.rankingEligible===false&&(
+ (d.state==='link_required'&&d.epicName===null&&d.verifiedAt===null)||
+ (['unverified','verified'].includes(d.state)&&typeof d.epicName==='string'&&d.epicName.trim().length>0&&d.epicName.length<=128&&
+ (d.state==='unverified'?d.verifiedAt===null:typeof d.verifiedAt==='string'&&Number.isFinite(Date.parse(d.verifiedAt))&&Date.parse(d.verifiedAt)<=Date.now()+60000&&Date.now()-Date.parse(d.verifiedAt)<86400000)));
+}
+  function validAuthorize(d){
+ const prefix='https://www.epicgames.com/id/authorize?';
+ if(!d||typeof d.authorizeUrl!=='string'||!d.authorizeUrl.startsWith(prefix)||d.authorizeUrl.length>4096||/[\s\\#\x00-\x1f\x7f]/.test(d.authorizeUrl)||!Number.isInteger(d.expiresIn)||d.expiresIn<1||d.expiresIn>600)return false;
+ try{
+ const params=d.authorizeUrl.slice(prefix.length).split('&').map(x=>{const i=x.indexOf('=');return [decodeURIComponent((i<0?x:x.slice(0,i)).replace(/\+/g,' ')),decodeURIComponent((i<0?'':x.slice(i+1)).replace(/\+/g,' '))];});
+ const redirect=params.filter(x=>x[0]==='redirect_uri'),state=params.filter(x=>x[0]==='state');
+ return redirect.length===1&&redirect[0][1]==='https://geoarmy.tv/auth/fortnite-epic/callback/'&&state.length===1&&!!state[0][1];
+ }catch{return false;}
+}
+  function epicError(code,status,retry){
+ const map={EPIC_OAUTH_CALLBACK_INVALID:'La respuesta de Epic no es válida. Inicia de nuevo.',EPIC_OAUTH_STATE_INVALID:'La verificación venció, ya se utilizó o la sesión cambió. Inicia de nuevo.',GEOARMY_AUTH_REQUIRED:'Tu sesión GEO ARMY cambió o venció. Inicia sesión y comienza de nuevo.',TWITCH_REQUIRED:'Necesitas una sesión de Twitch en GEO ARMY.',GEOARMY_PROFILE_REQUIRED:'Necesitas un perfil de miembro GEO ARMY.',ORIGIN_FORBIDDEN:'Origen no autorizado.',EPIC_RESOLVED_LINK_REQUIRED:'Primero vincula una cuenta Epic que el Tracker pueda resolver.',EPIC_IDENTITY_MISMATCH:'La cuenta autorizada en Epic no coincide con tu cuenta vinculada.',EPIC_LINK_CHANGED:'La cuenta vinculada cambió durante la verificación. Inicia de nuevo.',EPIC_OAUTH_IN_PROGRESS:'Ya hay una verificación en curso. Vuelve a comprobar el estado.',EPIC_OAUTH_PENDING:'La verificación de Epic todavía no está disponible.',EPIC_IDENTITY_UNAVAILABLE:'Epic no pudo confirmar la identidad ahora. Inténtalo más tarde.',REQUEST_TOO_LARGE:'La respuesta de Epic supera el tamaño permitido.',JSON_REQUIRED:'La respuesta de Epic no tiene un formato válido.'};
+ if(status===429){const n=Number(retry);return Number.isFinite(n)&&n>0?'Límite de consultas. Espera al menos '+Math.ceil(n)+' segundos.':'Límite de consultas. Inténtalo más tarde.';}
+ return Object.hasOwn(map,code)?map[code]:status===401?'La sesión GEO ARMY no está disponible.':status===403?'Acceso no autorizado.':'La verificación de Epic no está disponible ahora.';
+}
   function liveHtml(html,channel){
     if(!LIVE_VIEWS.has(view))return html;
     const old="script-src 'none'; form-action 'none'; base-uri 'none'";
     if(html.split(old).length!==2||/<script\b/i.test(html)||!html.includes('</body>'))throw Error('unexpected_preview');
     const cfg=view==='espiritus'?'<script nonce="'+channel+'">window.GAF_SPIRITS_FEATURES='+JSON.stringify(SPIRITS_FEATURES)+';window.GAF_ASSET_BASE="https://geoarmy.tv/mundo-03/";window.GAF_SHARE_LOGO="https://geoarmy.tv/logo.png";<\/script>\n':'';
     return html.replace(old,"script-src 'nonce-"+channel+"'; form-action 'none'; base-uri 'none'")
-      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261205-tabs1':'20261205-s1')+'"><\/script>\n</body>');
+      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261205-tabs1':view==='mi-carrera'?'20261205-epic1':'20261205-s1')+'"><\/script>\n</body>');
   }
   async function trackerMessage(event){
     const d=event.data,port=event.ports&&event.ports[0];
     if(!port||!d||d.type!=='gaf-owner-tracker'||!frame||event.source!==frame.contentWindow||event.origin!=='null'||d.channel!==frameChannel||!TRACKER_VIEWS.has(view))return;
     const route=Object.hasOwn(ACTIONS,d.action)?ACTIONS[d.action]:null;
+    const oauth=d.action==='verify-status'||d.action==='verify-start';
     const finish=(payload)=>{try{port.postMessage(payload);}catch{}finally{port.close();}};
     if(!route||route[2]!==view){finish({ok:false,message:'Acción no permitida.'});return;}
     let body;
@@ -83,14 +104,46 @@
     try{
       const first=await client.auth.getSession(),s=first.data?.session;
       if(!active()||first.error||!s?.access_token||s.user?.id!==uid)throw Error('session_changed');
+      // OWNER-only initial web trial; the gateway remains the authority for identity and session binding.
+      if(oauth){
+        const owner=await client.rpc('ga_is_my_owner_v1');
+        if(!active())throw Error('session_changed');
+        if(owner.error||owner.data!==true){finish({ok:true,data:{allowed:false}});return;}
+        const still=await client.auth.getSession();
+        if(!active()||still.error||still.data?.session?.access_token!==s.access_token)throw Error('session_changed');
+      }
       // Request-only: never persist readings; only this frame receives the active response.
       const send=async(method,path,payload)=>{
         const res=await fetch(TRACKER+path,{method,headers:{Accept:'application/json',Authorization:'Bearer '+s.access_token,...(payload?{'Content-Type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{}),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
         if(!active())throw Error('session_changed');
-        if(!res.ok)throw Object.assign(Error(safeMessage(res.status,res.headers.get('Retry-After'))),{status:res.status,known:true});
+        if(!res.ok){
+          let msg=safeMessage(res.status,res.headers.get('Retry-After'));
+          if(path.startsWith('/verify')){let err;try{err=await res.json();}catch{}msg=epicError(err?.code,res.status,res.headers.get('Retry-After'));}
+          throw Object.assign(Error(msg),{status:res.status,known:true});
+        }
+        if(method==='DELETE'&&path==='/verify'){
+          if(res.status!==204)throw Object.assign(Error('No se pudo retirar la verificación anterior.'),{known:true});
+          return null;
+        }
         return res.json();
       };
+      if(d.action==='link'||d.action==='unlink'){
+        await send('DELETE','/verify');
+        const beforeChange=await client.auth.getSession();
+        if(!active()||beforeChange.error||beforeChange.data?.session?.access_token!==s.access_token)throw Error('session_changed');
+      }
       let raw=await send(route[0],route[1],body);
+      if(oauth){
+        const current=await client.auth.getSession();
+        if(!active()||current.error||current.data?.session?.user?.id!==uid||current.data?.session?.access_token!==s.access_token)throw Error('session_changed');
+        if(d.action==='verify-status'){
+          if(!validVerification(raw))throw Object.assign(Error('Respuesta de verificación no compatible.'),{known:true});
+          finish({ok:true,data:{allowed:true,verification:{schema:1,state:raw.state,verifiedAt:raw.verifiedAt,epicName:raw.epicName,rankingEligible:false}}});return;
+        }
+        if(!validAuthorize(raw))throw Object.assign(Error('Epic devolvió una dirección de autorización no válida.'),{known:true});
+        finish({ok:true,data:{started:true}});
+        window.location.assign(raw.authorizeUrl);return;
+      }
       if(!validResponse(d.action,raw))throw Object.assign(Error('El Tracker devolvió un contrato de datos no compatible.'),{known:true});
       if(shouldRead(d.action,raw)){
         try{
@@ -107,7 +160,7 @@
       finish({ok:true,data:raw.sync?.error?.message?raw:displaySync(raw)});
     }catch(e){
       finish({ok:false,message:e?.message==='session_changed'?'La sesión cambió. Vuelve a entrar.':e?.known?e.message:'No se pudo conectar al Tracker. Reintenta.'});
-      if(e?.status===401||e?.status===403){++generation;clear();note(safeMessage(e.status),true);}
+      if(!oauth&&(e?.status===401||e?.status===403)){++generation;clear();note(safeMessage(e.status),true);}
     }
     finally{clearTimeout(timer);requests.delete(controller);}
   }
