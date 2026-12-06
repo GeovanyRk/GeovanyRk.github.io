@@ -394,7 +394,15 @@
         const nextRole=result.data.role??null;
         if(previous&&previous===frame&&frameUser===session.user.id&&frameRole===nextRole)return;
         if(previous){g=++generation;clear();}
-        const pageHtml=await withServerCatalog(result.data.html);
+        let pageHtml=await withServerCatalog(result.data.html);
+        // Keep the existing mission pin locked for members. Only the server-authorized owner receives the link.
+        if(view==='index'){
+          pageHtml=pageHtml.replace(/<button\b[^>]*class="m3f-pin m3f-pin--misiones is-soon"[^>]*>[\s\S]*?<\/button>/,pin=>{
+            let p=pin.replace('>Misiones<','>Desafíos<').replace('Misiones: próximamente','Desafíos: próximamente');
+            if(nextRole!=='owner')return p;
+            return p.replace(/^<button\b[^>]*>/,'<a class="m3f-pin m3f-pin--misiones" href="https://geoarmy.tv/mundo-03/desafios.html" target="_top">').replace(/<span class="m3f-pin-soon">[^<]*<\/span>/,'').replace(/<\/button>$/,'</a>');
+          });
+        }
         if(g!==generation)return;
         frame=document.createElement('iframe');
         frame.title='GEO ARMY · Mundo 03 Fortnite';
