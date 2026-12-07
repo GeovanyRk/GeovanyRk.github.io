@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id), table='fortnite_challenge_catalog_v1', metrics={wins:'Victorias',kills:'Eliminaciones',matches:'Partidas'}, cols='id,title,metric,target,reward_vbucks,enabled,sort_order';
-let client, epoch=0, busy=false, current=null, request=null, retryUntil=0;
+let client, epoch=0, busy=false, current=null, request=null, retryUntil=0, loading=false, seenToken=null, checking=false;
 const DAILY_URL="https://geoarmy.duckdns.org/api/fortnite/v1/challenges/daily";
 function validateDaily(m,rows){
  const utc=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s;
@@ -37,9 +37,9 @@ async function readDaily(s,rows){
  finally{clearTimeout(timer);if(request===ac)request=null;}
 }
 
-const status=t=>{$('status').textContent=t;};
+const status=t=>{const n=$('status');n.textContent=t;n.hidden=!t;};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-function clear(msg){cancelRead();epoch++;current=null;dailyState(null);busy=false;$('owner').hidden=true;$('cards').replaceChildren();$('editor').replaceChildren();$('new').replaceChildren();$('retry').hidden=false;status(msg);}
+function clear(msg){cancelRead();epoch++;current=null;dailyState(null);busy=false;loading=false;$('owner').hidden=true;$('cards').replaceChildren();$('editor').replaceChildren();$('new').replaceChildren();$('retry').hidden=false;status(msg);}
 async function auth(){const {data,error}=await client.auth.getSession();const s=data?.session;if(error||!s?.access_token||!s.user?.id)return null;const r=await client.rpc('ga_is_my_owner_v1');const c=await client.auth.getSession();return !r.error&&r.data===true&&!c.error&&c.data?.session?.access_token===s.access_token?s:null;}
 function field(label,name,type,value){const l=el('label',label);const n=el(type==='select'?'select':'input');n.name=name;n.required=true;if(type==='select'){for(const [k,v] of Object.entries(metrics)){const o=el('option',v);o.value=k;n.append(o);}}else{n.type=type;if(type==='number'){n.min='1';n.max='10000';n.step='1';}else n.maxLength=100;}n.value=value??'';l.append(n);return l;}
 function formFields(form,row){const fields=el('div',undefined,'fields');if(!row){const id=field('Identificador','id','text','');id.querySelector('input').pattern='[a-z0-9-]{1,64}';id.querySelector('input').maxLength=64;fields.append(id);}fields.append(field('Nombre','title','text',row?.title),field('Objetivo','metric','select',row?.metric||'wins'),field('Cantidad','target','number',row?.target||1),field('V-Bucks','reward_vbucks','number',row?.reward_vbucks||5));const btn=el('button',row?'Guardar cambios':'Crear desafío');btn.type='submit';form.replaceChildren(fields,btn);form.onsubmit=e=>{e.preventDefault();save(form,row);};}
@@ -55,16 +55,31 @@ a.append(head,el('h2',row.title),art,goal,progress,reward);cards.append(a);
 const f=el('form');formFields(f,row);f.prepend(el('h3',row.title));editor.append(f);
 } $('total').textContent=total+' V-Bucks';formFields($('new'),null);}
 async function load(){
- cancelRead();const g=++epoch;current=null;dailyState(null);$('owner').hidden=true;$('retry').hidden=true;status('Comprobando acceso…');
+ cancelRead();const g=++epoch;current=null;loading=true;dailyState(null);$('owner').hidden=true;$('retry').hidden=true;status('');
  try{
- const s=await auth();if(g!==epoch)return;if(!s){clear('Desafíos · Próximamente.');return;}
+ const s=await auth();if(g!==epoch)return;if(!s){clear('Desafíos · Próximamente.');return;}seenToken=s.access_token;
  const r=await client.from(table).select(cols).order('sort_order').order('id');if(g!==epoch)return;
  const again=await auth();if(g!==epoch)return;if(!again||again.access_token!==s.access_token){clear('La sesión cambió.');return;}if(r.error)throw Error('catalog');
  const rows=r.data||[];const remote=await readDaily(s,rows);if(g!==epoch)return;
  const final=await auth();if(g!==epoch)return;if(!final||final.access_token!==s.access_token){clear('La sesión cambió.');return;}if(remote.denied){clear('Acceso al gateway no autorizado.');return;}
  current=s.access_token;dailyState(remote.model);render(rows,remote.model);$('owner').hidden=false;$('retry').textContent='Actualizar';$('retry').hidden=false;status(remote.message);
- }catch{if(g===epoch)clear('No se pudo cargar el catálogo.');}
+ }catch{if(g===epoch)clear('No se pudo cargar el catálogo.');}finally{if(g===epoch)loading=false;}
 }
 async function save(form,row){if(busy||!current)return;busy=true;const g=epoch,token=current,btn=form.querySelector('button');btn.disabled=true;status('Guardando…');try{const s=await auth();if(g!==epoch)return;if(!s||s.access_token!==token){clear('Acceso no autorizado.');return;}const fd=new FormData(form),title=String(fd.get('title')||'').trim(),metric=String(fd.get('metric')),target=Number(fd.get('target')),reward=Number(fd.get('reward_vbucks'));if(!title||title.length>100||!Object.hasOwn(metrics,metric)||!Number.isInteger(target)||target<1||target>10000||!Number.isInteger(reward)||reward<1||reward>10000)throw Error('invalid');const data={title,metric,target,reward_vbucks:reward};let result;if(row){result=await client.from(table).update(data).eq('id',row.id).select('id').single();}else{const id=String(fd.get('id')||'');if(!/^[a-z0-9-]{1,64}$/.test(id))throw Error('invalid');result=await client.from(table).insert({...data,id,enabled:false,sort_order:100}).select('id').single();}if(g!==epoch)return;if(result.error||!result.data)throw Error('save');await load();}catch{if(g===epoch)status('No se pudo guardar. Comprueba los campos o el identificador.');}finally{busy=false;btn.disabled=false;}}
-try{client=window.supabase.createClient(window.GEOARMY_SUPABASE_URL,window.GEOARMY_SUPABASE_ANON_KEY);$('retry').addEventListener('click',()=>{if(!busy)load();});client.auth.onAuthStateChange((event,s)=>{if(event==='INITIAL_SESSION')return;if(s?.access_token===current&&event==='SIGNED_IN')return;clear('Comprobando acceso…');if(s)setTimeout(load,0);else status('Desafíos · Próximamente.');});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!busy)load();});load();}catch{clear('Acceso no disponible.');}
+function onSession(event,s){
+ const token=s?.access_token||null;
+ if(event==='INITIAL_SESSION'){seenToken=token;return;}
+ if(event==='SIGNED_IN'&&token&&token===seenToken)return;
+ if(event==='TOKEN_REFRESHED'&&token&&token===seenToken)return;
+ seenToken=token;clear('');
+ if(token){const g=epoch;setTimeout(()=>{if(g===epoch)load();},0);}else status('Desafíos · Próximamente.');
+}
+async function recheckVisible(){
+ if(checking||loading||busy||!current)return;
+ checking=true;const g=epoch,token=current;
+ try{const s=await auth();if(g!==epoch)return;if(!s||s.access_token!==token){clear('Desafíos · Próximamente.');if(s)load();}}
+ catch{if(g===epoch)clear('No se pudo verificar el acceso.');}
+ finally{checking=false;}
+}
+try{client=window.supabase.createClient(window.GEOARMY_SUPABASE_URL,window.GEOARMY_SUPABASE_ANON_KEY);$('retry').addEventListener('click',()=>{if(!busy&&!loading)load();});client.auth.onAuthStateChange(onSession);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')recheckVisible();});load();}catch{clear('Acceso no disponible.');}
 })();
