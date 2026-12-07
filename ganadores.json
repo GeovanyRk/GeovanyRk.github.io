@@ -2778,7 +2778,11 @@
       "moneda": null,
       "evento": "Tienda de Oro",
       "fecha": "6/12/2026",
-      "entregado": false
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 50,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
