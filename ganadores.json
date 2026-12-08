@@ -2828,6 +2828,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 1500,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 286,
+      "usuario": "michu_ytt",
+      "premio": "300 Pavos",
+      "cantidad": 300,
+      "moneda": "pavos",
+      "evento": "Santa V.S. Grinch",
+      "fecha": "7/12/2026",
+      "creado": "2026-12-08T00:32:37.745Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 300,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
