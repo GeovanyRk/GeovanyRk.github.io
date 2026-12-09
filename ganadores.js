@@ -45,6 +45,23 @@
     return (cantidad + ' ' + label).trim();
   }
 
+  function isGrinchLoss(row) {
+    return row.result_kind === 'loss' && String(row.id || '').indexOf('grinch:') === 0;
+  }
+
+  function isSantaWin(row) {
+    var event = String(row.event || '').toLowerCase().replace(/[.\s]/g, '');
+    return row.result_kind === 'win' && row.currency_code === 'VBUCKS' &&
+      Number(row.amount) > 0 && event === 'santavsgrinch';
+  }
+
+  function eventLabel(row) {
+    if (!isGrinchLoss(row) && !isSantaWin(row)) return row.event || 'General';
+    var amount = Math.abs(Number(row.amount)).toLocaleString('en-US');
+    return (isGrinchLoss(row) ? 'El Grinch le ha robado ' : 'Santa le ha dado ') +
+      amount + ' V-Bucks a ' + (row.usuario || '');
+  }
+
   function fmtFecha(iso) {
     if (!iso) return '';
     var d = new Date(iso);
@@ -127,13 +144,13 @@
     }
     list.innerHTML = rows.map(function (r) {
       return (
-        '<div class="gw-row' + (r.result_kind === 'loss' ? ' gw-row-loss' : '') + '">' +
+        '<div class="gw-row' + (r.result_kind === 'loss' ? ' gw-row-loss' : '') + (isGrinchLoss(r) ? ' gw-row-grinch' : '') + (isSantaWin(r) ? ' gw-row-santa' : '') + '">' +
           '<span class="gw-row-user">' +
             '<span class="gw-row-avatar" aria-hidden="true" data-winner-id="' + esc(r.id) + '"></span>' +
             '<span class="gw-row-name">' + esc(r.usuario || '') + '</span>' +
           '</span>' +
           '<span class="gw-row-prize">' + esc(prizeLabel(r)) + '</span>' +
-          '<span class="gw-row-event">' + esc(r.event || 'General') + '</span>' +
+          '<span class="gw-row-event">' + esc(eventLabel(r)) + '</span>' +
           '<span class="gw-row-date">' + esc(fmtFecha(r.won_at)) + '</span>' +
         '</div>'
       );
@@ -148,7 +165,7 @@
     var q = input ? input.value.trim().toLowerCase() : '';
     var filtradas = ALL_ROWS.filter(function (r) {
       if (RESULT_FILTER !== 'all' && r.result_kind !== RESULT_FILTER) return false;
-      var texto = ((r.usuario || '') + ' ' + prizeLabel(r) + ' ' + (r.event || '')).toLowerCase();
+      var texto = ((r.usuario || '') + ' ' + prizeLabel(r) + ' ' + (r.event || '') + ' ' + eventLabel(r)).toLowerCase();
       return !q || texto.indexOf(q) > -1;
     });
     renderHistory(filtradas);
