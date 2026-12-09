@@ -49,10 +49,17 @@
     return row.result_kind === 'loss' && String(row.id || '').indexOf('grinch:') === 0;
   }
 
+  function isSantaWin(row) {
+    var event = String(row.event || '').toLowerCase().replace(/[.\s]/g, '');
+    return row.result_kind === 'win' && row.currency_code === 'VBUCKS' &&
+      Number(row.amount) > 0 && event === 'santavsgrinch';
+  }
+
   function eventLabel(row) {
-    if (!isGrinchLoss(row)) return row.event || 'General';
+    if (!isGrinchLoss(row) && !isSantaWin(row)) return row.event || 'General';
     var amount = Math.abs(Number(row.amount)).toLocaleString('en-US');
-    return 'El Grinch le robó ' + amount + ' V-Bucks a ' + (row.usuario || '');
+    return (isGrinchLoss(row) ? 'El Grinch le ha robado ' : 'Santa le ha dado ') +
+      amount + ' V-Bucks a ' + (row.usuario || '');
   }
 
   function fmtFecha(iso) {
@@ -137,7 +144,7 @@
     }
     list.innerHTML = rows.map(function (r) {
       return (
-        '<div class="gw-row' + (r.result_kind === 'loss' ? ' gw-row-loss' : '') + (isGrinchLoss(r) ? ' gw-row-grinch' : '') + '">' +
+        '<div class="gw-row' + (r.result_kind === 'loss' ? ' gw-row-loss' : '') + (isGrinchLoss(r) ? ' gw-row-grinch' : '') + (isSantaWin(r) ? ' gw-row-santa' : '') + '">' +
           '<span class="gw-row-user">' +
             '<span class="gw-row-avatar" aria-hidden="true" data-winner-id="' + esc(r.id) + '"></span>' +
             '<span class="gw-row-name">' + esc(r.usuario || '') + '</span>' +
