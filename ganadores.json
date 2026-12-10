@@ -2858,6 +2858,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 1000,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 288,
+      "usuario": "joshi_rexgg",
+      "premio": "100 Pavos",
+      "cantidad": 100,
+      "moneda": "pavos",
+      "evento": "Santa V.S. Grinch",
+      "fecha": "9/12/2026",
+      "creado": "2026-12-10T02:01:21.843Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 100,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
