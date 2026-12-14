@@ -71,3 +71,40 @@ $('[data-refresh]').addEventListener('click',refresh);
 client.auth.onAuthStateChange((event,s)=>{if(event==='SIGNED_OUT'||!s){clear();return}if(uid&&uid!==s.user?.id)clear();if(event==='TOKEN_REFRESHED'&&uid===s.user?.id)return;setTimeout(verify,0)});
 sync();verify();
 })();
+
+
+/* Distribución especial: estado real y operación manual; el servidor mantiene el candado económico. */
+(() => {
+'use strict';
+const client=window.GeoArmyAccount?.client;
+if(!client||document.querySelector('[data-ga-prizes]'))return;
+const host=document.querySelector('[data-ga-owner-root]');
+if(!host)return;
+const root=document.createElement('section');
+root.hidden=true;root.setAttribute('data-ga-prizes','');
+root.innerHTML='<hr><h3>Distribución especial de V-Bucks</h3><p data-prize-summary role="status"></p><label>Beneficiario<select data-prize-target></select></label><label>Tanda<select data-prize-round></select></label><button type="button" data-prize-release disabled>Acreditar tanda</button><button type="button" data-prize-refresh>Actualizar reparto</button><p data-prize-msg role="status" aria-live="polite"></p><div data-prize-list style="overflow-x:auto"></div>';
+(host.querySelector('[data-ga-owner]')||host).append(root);
+const $=s=>root.querySelector(s),target=$('[data-prize-target]'),round=$('[data-prize-round]'),release=$('[data-prize-release]'),refresh=$('[data-prize-refresh]'),msg=$('[data-prize-msg]');
+let generation=0,uid=null,state=null,busy=false;
+const fmt=n=>Number(n).toLocaleString('en-US');
+function hide(){generation++;uid=null;state=null;busy=false;root.hidden=true;target.replaceChildren();round.replaceChildren();$('[data-prize-list]').replaceChildren();$('[data-prize-summary]').textContent='';msg.textContent='';release.disabled=true;}
+function addOption(sel,value,label){const option=document.createElement('option');option.value=value;option.textContent=label;sel.append(option);}
+function choices(){round.replaceChildren();if(!state)return;const winner=state.winners.find(w=>w.profile_id===target.value);
+const next=winner?winner.next_round:state.rounds.find(r=>Number(r.remaining)>0)?.number;
+if(next!=null){const r=state.rounds.find(x=>x.number===next);addOption(round,String(next),'Tanda '+next+' · '+fmt(winner?Number(winner.total)/10:r.remaining)+' V-Bucks');}
+release.disabled=busy||state.status!=='owner'||!round.value;
+}
+function render(s){state=s;root.hidden=false;const credited=s.rounds.reduce((v,r)=>v+Number(r.credited),0);
+$('[data-prize-summary]').textContent=fmt(credited)+' / '+fmt(s.total)+' V-Bucks acreditados · '+(s.status==='draft'?'Preparado, acreditaciones bloqueadas':s.status==='owner'?'Reparto manual habilitado':s.status==='paused'?'En pausa':'Completado');
+const prev=target.value;target.replaceChildren();addOption(target,'','Todos los beneficiarios');for(const w of s.winners)addOption(target,w.profile_id,w.login);
+if(s.winners.some(w=>w.profile_id===prev))target.value=prev;
+const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;text-align:left;font-size:13px';
+const row=(values,header=false)=>{const tr=document.createElement('tr');for(const v of values){const td=document.createElement(header?'th':'td');td.style.cssText='padding:7px;border-bottom:1px solid #555';td.textContent=String(v);tr.append(td)}table.append(tr)};
+row(['Beneficiario','Asignado','Acreditado','Pendiente'],true);for(const w of s.winners)row([w.login,fmt(w.total),fmt(w.credited),fmt(Number(w.total)-Number(w.credited))]);$('[data-prize-list]').replaceChildren(table);choices();}
+async function call(body,expected){const {data}=await client.auth.getSession();const session=data?.session;if(!session||session.user.id!==expected)throw Error('session');const result=await client.functions.invoke('geoarmy-prize-distribution-owner',{body,headers:{Authorization:'Bearer '+session.access_token}});if(result.error||!result.data||result.data.error)throw Error('unconfirmed');return result.data;}
+async function load(){const g=++generation;release.disabled=true;try{const {data}=await client.auth.getSession();const user=data?.session?.user;if(g!==generation)return;if(!user){hide();return}const check=await client.rpc('ga_is_my_owner_v1');if(g!==generation)return;if(check.error||check.data!==true){hide();return}uid=user.id;const s=await call({action:'state'},uid);if(g!==generation)return;if(!Array.isArray(s.rounds)||!Array.isArray(s.winners))throw Error('invalid state');render(s);}catch{if(g===generation){state=null;release.disabled=true;if(!root.hidden)msg.textContent='Estado no confirmado. Actualiza el reparto.';}}}
+target.addEventListener('change',choices);refresh.addEventListener('click',()=>{if(!busy)load()});
+release.addEventListener('click',async()=>{if(busy||!state||state.status!=='owner'||!round.value||!uid)return;const n=Number(round.value),profile=target.value||null,who=target.options[target.selectedIndex]?.textContent;if(!confirm('¿Acreditar la tanda '+n+' a '+who+'? Esta operación mueve V-Bucks reales en GEO ARMY.'))return;busy=true;release.disabled=true;refresh.disabled=true;target.disabled=true;round.disabled=true;const g=generation,u=uid;try{const r=await call({action:'release',round:n,profile,confirm:true},u);if(g===generation)msg.textContent='Confirmado: '+fmt(r.amount)+' V-Bucks nuevos acreditados.';}catch{if(g===generation)msg.textContent='Resultado no confirmado. Actualiza el reparto antes de repetir.';}finally{if(g===generation){busy=false;refresh.disabled=false;target.disabled=false;round.disabled=false;await load();}}});
+client.auth.onAuthStateChange((event,s)=>{if(!s||event==='SIGNED_OUT'){hide();return}if(uid&&uid!==s.user.id)hide();if(event!=='TOKEN_REFRESHED')setTimeout(load,0)});
+load();
+})();
