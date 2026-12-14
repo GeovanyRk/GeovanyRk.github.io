@@ -2903,6 +2903,21 @@
       "morvanna_withheld_amount": 0,
       "wallet_credit_amount": 1500,
       "morvanna_curse_rate": 0
+    },
+    {
+      "id": 291,
+      "usuario": "marianxec",
+      "premio": "50 Pavos",
+      "cantidad": 50,
+      "moneda": "pavos",
+      "evento": "Santa V.S Grinch",
+      "fecha": "13/12/2026",
+      "creado": "2026-12-14T00:16:52.013Z",
+      "entregado": false,
+      "morvanna_curse_applied": false,
+      "morvanna_withheld_amount": 0,
+      "wallet_credit_amount": 50,
+      "morvanna_curse_rate": 0
     }
   ],
   "gastos": [],
