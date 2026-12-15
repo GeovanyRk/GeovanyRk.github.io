@@ -12,13 +12,15 @@ const number = new Intl.NumberFormat('es-ES', { minimumGroupingDigits: 1 });
 let generation = 0;
 let busy = false;
 let phase;
+let ownerAccess = false;
+let publicAccess = false;
 let clearAttack;
 
 function show(snapshot) {
   const { hp, maxHp, lastAttack } = snapshot;
   phase = snapshot.phase;
   document.querySelector('#state').textContent = {
-    paused: 'En pausa · OWNER', active: 'Reanudado · OWNER', finished: 'Grinch derrotado',
+    paused: 'En pausa', active: 'En combate', finished: 'Grinch derrotado', closed: 'Evento cerrado',
   }[phase];
   const remaining = hp / maxHp;
   document.querySelector('#hp').textContent = number.format(hp) + ' / ' + number.format(maxHp) + ' HP';
@@ -30,39 +32,77 @@ function show(snapshot) {
   clearTimeout(clearAttack);
   attack.textContent = timeLeft > 0 ? lastAttack.attacker + ' · −' + number.format(lastAttack.damage) + ' HP' : '';
   if (timeLeft > 0) clearAttack = setTimeout(() => { attack.textContent = ''; }, timeLeft);
-  toggle.hidden = phase === 'finished';
+  toggle.hidden = !ownerAccess || phase === 'finished' || phase === 'closed';
   toggle.textContent = phase === 'paused' ? 'Reanudar' : 'Pausar';
   battle.hidden = false;
   notice.hidden = true;
 }
 
-async function request(action) {
+function message(text) {
+  notice.textContent = text;
+  notice.hidden = false;
+}
+
+async function readProgress() {
+  return fetch(api + '/public', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+}
+
+async function request(action, checkOwner = false) {
   const turn = ++generation;
   try {
-    const { data } = await account.client.auth.getSession();
+    if (!action) {
+      const response = await readProgress();
+      const snapshot = response.ok ? await response.json() : null;
+      if (turn !== generation) return;
+      publicAccess = Boolean(snapshot);
+      if (snapshot) {
+        login.hidden = true;
+        show(snapshot);
+        if (!checkOwner) return;
+      } else if (response.status !== 404) {
+        message('Progreso temporalmente no disponible.');
+        return;
+      }
+    }
+    const { data } = account?.client ? await account.client.auth.getSession() : {};
     if (turn !== generation) return;
-    const token = data.session?.access_token;
-    login.hidden = Boolean(token);
+    const token = data?.session?.access_token;
     if (!token) {
-      battle.hidden = true;
-      notice.hidden = false;
-      notice.textContent = 'Inicia sesión para comprobar el acceso.';
+      ownerAccess = false;
+      toggle.hidden = true;
+      if (!publicAccess) {
+        battle.hidden = true;
+        login.hidden = !account?.client;
+        message('Inicia sesión para comprobar el acceso.');
+      }
       return;
     }
+    login.hidden = true;
     const response = await fetch(api + (action ? '/' + action : ''), {
       method: action ? 'POST' : 'GET',
       headers: { Authorization: 'Bearer ' + token },
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
     });
-    if (!response.ok) throw new Error([401, 403].includes(response.status) ? 'Acceso exclusivo OWNER.' : '');
-    const snapshot = await response.json();
-    if (turn === generation) show(snapshot);
-  } catch (error) {
+    const snapshot = response.ok ? await response.json() : null;
     if (turn !== generation) return;
-    battle.hidden = true;
-    notice.hidden = false;
-    notice.textContent = error.message === 'Acceso exclusivo OWNER.' ? error.message : 'No se pudo consultar el combate.';
+    if (snapshot) {
+      ownerAccess = true;
+      show(snapshot);
+    } else {
+      ownerAccess = false;
+      toggle.hidden = true;
+      if (action || !publicAccess || response.status >= 500) {
+        if (response.status === 409) message('El combate ya terminó.');
+        else if (response.status === 401) message('Sesión caducada. Vuelve a iniciar sesión.');
+        else if (response.status === 403) message('Los controles requieren acceso OWNER.');
+        else message('Los controles OWNER no están disponibles en este momento.');
+      }
+    }
+  } catch {
+    if (turn !== generation) return;
+    if (action || !publicAccess) message('No se pudo conectar con el servidor del combate.');
+    else if (checkOwner) message('No se pudo verificar el acceso OWNER.');
   }
 }
 
@@ -82,17 +122,17 @@ toggle.addEventListener('click', async () => {
 
 if (account?.client) {
   account.client.auth.onAuthStateChange(event => {
-    if (event === 'SIGNED_OUT' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+    if (['SIGNED_OUT', 'SIGNED_IN', 'INITIAL_SESSION', 'TOKEN_REFRESHED'].includes(event)) {
       ++generation;
-      battle.hidden = true;
-      setTimeout(() => { void request(); }, 0);
+      ownerAccess = false;
+      toggle.hidden = true;
+      setTimeout(() => { if (!busy) void request(undefined, true); }, 0);
     }
   });
-  async function poll() {
-    if (!document.hidden && !busy) await request();
-    setTimeout(poll, 5000);
-  }
-  setTimeout(poll, 5000);
-} else {
-  notice.textContent = 'No se pudo cargar la sesión de GEO ARMY.';
 }
+void request(undefined, true);
+async function poll() {
+  if (!document.hidden && !busy) await request();
+  setTimeout(poll, 5000);
+}
+setTimeout(poll, 5000);
