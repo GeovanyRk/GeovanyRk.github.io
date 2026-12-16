@@ -1,0 +1,50 @@
+#gaGrinchFragment {
+  position: absolute;
+  left: var(--fragment-x);
+  top: var(--fragment-y);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#gaGrinchFragment[hidden] { display: none; }
+
+#gaGrinchFragment::before {
+  content: "";
+  width: 11px;
+  height: 10px;
+  clip-path: polygon(44% 0, 94% 16%, 100% 54%, 52% 100%, 14% 83%, 0 43%);
+  background: linear-gradient(145deg, #f6c180, #bd743c 48%, #703919 86%);
+  opacity: .68;
+  animation: ga-grinch-fragment-glow 10s ease-in-out infinite;
+}
+
+#gaGrinchFragment:focus-visible { outline: 2px solid #ffd8a2; }
+
+@keyframes ga-grinch-fragment-glow {
+  0%, 83%, 100% { opacity: .68; filter: brightness(1); }
+  90% { opacity: .93; filter: brightness(1.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #gaGrinchFragment::before { animation: none; }
+}
+
+#gaGrinchFragmentFeedback {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
