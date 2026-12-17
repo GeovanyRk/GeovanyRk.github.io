@@ -13,6 +13,7 @@
   let denied = false;
   let claiming = false;
   let lastTime = 0;
+  let feedbackTimer;
 
   function show(status) {
     settings = status;
@@ -21,12 +22,22 @@
       if (status?.available) {
         marker.style.setProperty('--fragment-x', status.x + '%');
         marker.style.setProperty('--fragment-y', status.y + '%');
+        marker.dataset.color = status.color || 'ambar';
+        feedback.style.setProperty('--fragment-x', status.x + '%');
+        feedback.style.setProperty('--fragment-y', status.y + '%');
       }
     }
     if (clue) {
       clue.textContent = status?.clue ?? '';
       clue.hidden = !status?.clue;
     }
+  }
+
+  function announce(message, hit = false) {
+    clearTimeout(feedbackTimer);
+    feedback.toggleAttribute('data-hit', hit);
+    feedback.textContent = message;
+    feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 3500);
   }
 
   function send(path, token, date) {
@@ -72,11 +83,12 @@
       const status = response.ok ? await response.json() : null;
       if (turn !== generation) return;
       show(status);
-      feedback.textContent = status
-        ? (status.damage ? 'Fragmento recuperado. El Grinch perdió 1.000 HP.' : 'Ya recuperaste el fragmento de hoy.')
+      const message = status
+        ? (status.damage ? '−1.000 HP' : 'Ya recuperaste el fragmento de hoy.')
         : 'El fragmento ya no está disponible.';
+      announce(message, status?.damage > 0);
     } catch {
-      if (turn === generation) feedback.textContent = 'No se pudo confirmar el reclamo. Inténtalo de nuevo.';
+      if (turn === generation) announce('No se pudo confirmar el reclamo. Inténtalo de nuevo.');
     } finally {
       claiming = false;
       marker.disabled = false;
