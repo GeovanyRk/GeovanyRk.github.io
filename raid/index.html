@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Raid del Grinch · GEO ARMY</title>
+    <style>
+      body {
+        margin: 0;
+        background: #071628;
+        color: #eef8ff;
+        text-align: center;
+        font: 18px system-ui;
+      }
+      main {
+        margin: 30vh auto 0;
+      }
+      button,
+      a {
+        background: #ffd78c;
+        color: #071628;
+        border: none;
+        border-radius: 12px;
+        padding: 12px;
+        font: bold 16px system-ui;
+        text-decoration: none;
+      }
+      a {
+        background: #b4eaff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <b>GEO ARMY · 24 DIC</b>
+      <h1>Raid del Grinch</h1>
+      <p id="statusRaid">Verificando sesión…</p>
+      <button hidden id="loginRaid">Entrar con Twitch</button>
+      <a href="/">Volver</a>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="/js/geoarmy-config.js"></script>
+    <script src="/js/geoarmy-account.js"></script>
+    <script>
+(async () => {
+  const api = "https://geoarmy.duckdns.org/raid/";
+  const status = document.getElementById("statusRaid");
+  const token = async () => {
+    const { data } = await window.GeoArmyAccount.client.auth.getSession();
+    if (!data.session) throw Error();
+    return "Bearer " + data.session.access_token;
+  };
+  async function login() {
+    const response = await fetch(api + "session", {
+      method: "POST",
+      headers: { Authorization: await token() },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw Error();
+    return (await response.json()).token;
+  }
+  try {
+    const first = await login();
+    const asset = async (path) => {
+      const response = await fetch(api + path, {
+        headers: { Authorization: "Bearer " + first },
+      });
+      if (!response.ok) throw Error();
+      return URL.createObjectURL(await response.blob());
+    };
+    const images = {};
+    await Promise.all(
+      ["boss", "santa", "reno"].map(
+        async (k) => (images[k] = await asset("art/" + k + ".png")),
+      ),
+    );
+    for (const name of ["phaser.js", "game.js"]) {
+      const src = await asset(name);
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+    window.startRaid(token, location.hash === "#obs", images, login, first);
+  } catch {
+    status.textContent =
+      "Acceso exclusivo OWNER · Verifica tu sesión o vuelve a intentar.";
+    const btn = document.getElementById("loginRaid");
+    btn.hidden = false;
+    btn.onclick = () =>
+      window.GeoArmyAccount.signInWithTwitch(location.pathname + location.hash);
+  }
+})();
+</script>
+  </body>
+</html>
