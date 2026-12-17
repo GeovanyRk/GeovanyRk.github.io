@@ -782,6 +782,24 @@
   <script src="js/navidad-lanzamiento.js?v=1"></script>
   <script src="js/geoarmy-ranks.js"></script>
   <script src="js/geoarmy-account.js"></script>
+  <script>
+  (async function () {
+    const client = window.GeoArmyAccount?.client;
+    if (!client) return;
+    const {data} = await client.auth.getSession();
+    if (!data.session) return;
+    const owner = await client.rpc('ga_is_my_owner_v1');
+    if (owner.error || owner.data !== true) return;
+    const raid = document.createElement('a');
+    raid.href = '/raid/';
+    raid.className = 'v3-join-btn';
+    raid.textContent = '🎄 Raid del Grinch';
+    document.querySelector('.v3-nav .v3-auth')?.prepend(raid);
+    client.auth.onAuthStateChange((event, session) => {
+      if (session?.user.id !== data.session.user.id) raid.remove();
+    });
+  })().catch(() => {});
+  </script>
   <script defer src="js/navidad-grinch-fragmento.js?v=20261216-public"></script>
   <script defer src="js/fortnite-owner-preview.js?v=20261206-public1"></script>
   <script src="js/index-racha.js?v=1"></script>
