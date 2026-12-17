@@ -74,7 +74,7 @@
     };
     const images = {};
     await Promise.all(
-      ["boss", "santa", "reno"].map(
+      ["poses", "arena"].map(
         async (k) => (images[k] = await asset("art/" + k + ".png")),
       ),
     );
