@@ -453,12 +453,55 @@
       grid-auto-flow: column;
       grid-auto-columns: minmax(205px, 245px);
       gap: .8rem;
+      min-width: 0;
+      max-width: 100%;
       overflow-x: auto;
+      overflow-y: hidden;
       overscroll-behavior-inline: contain;
-      scroll-snap-type: inline proximity;
+      scroll-behavior: auto;
+      scroll-snap-type: none;
       padding: 2px 2px 12px;
       scrollbar-width: thin;
       scrollbar-color: rgba(145,71,255,.75) rgba(255,255,255,.05);
+    }
+    .fn-row.fn-row-managed { scrollbar-width: none; }
+    .fn-row.fn-row-managed::-webkit-scrollbar { display: none; }
+    .fn-row:focus-visible, .fn-scroll-btn:focus-visible, .fn-scroll-range:focus-visible {
+      outline: 2px solid #b88bff;
+      outline-offset: 2px;
+    }
+    .fn-scroll-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      padding: 0 2px;
+    }
+    .fn-scroll-controls[hidden] { display: none; }
+    .fn-scroll-btn {
+      display: grid;
+      place-items: center;
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border: 1px solid rgba(145,71,255,.35);
+      border-radius: 10px;
+      color: #e9dbff;
+      background: rgba(145,71,255,.12);
+      font: 700 23px/1 'Space Grotesk', sans-serif;
+      cursor: pointer;
+    }
+    .fn-scroll-btn:hover:not(:disabled) { background: rgba(145,71,255,.30); }
+    .fn-scroll-btn:disabled { opacity: .36; cursor: default; }
+    .fn-scroll-range {
+      display: block;
+      flex: 1 1 0;
+      min-width: 0;
+      width: 100%;
+      margin: 0;
+      height: 32px;
+      accent-color: #9147ff;
+      cursor: ew-resize;
     }
     .fn-card {
       --fn-bg1: 432a78;
@@ -467,7 +510,6 @@
       min-height: 330px;
       border-radius: 17px;
       overflow: hidden;
-      scroll-snap-align: start;
       border: 1px solid rgba(255,255,255,.10);
       background:
         radial-gradient(circle at 50% 20%, rgba(255,255,255,.12), transparent 32%),
@@ -1450,6 +1492,9 @@
 
     let fortniteShopData = null;
     let fortniteCountdownTimer = null;
+    const fnRowPositions = new Map();
+    let fnRowObservers = [];
+    let fnRowShopHash = null;
 
     function activarPestanaTienda(tab) {
       const isFortnite = tab !== 'classic';
@@ -1866,7 +1911,10 @@
       let btnText = 'Canjear';
       let btnDisabled = false;
 
-      if (offer.giftable !== true) {
+      if (offer.catalogOnly === true) {
+        btnText = offer.giftable === true ? 'Canje no habilitado' : 'No disponible para regalo';
+        btnDisabled = true;
+      } else if (offer.giftable !== true) {
         btnText = 'No disponible para regalo';
         btnDisabled = true;
       } else if (!preparado) {
@@ -1908,14 +1956,94 @@
       return card;
     }
 
+    function configurarDesplazamientoFortnite(row, controls, sectionName, key) {
+      const previous = document.createElement('button');
+      const next = document.createElement('button');
+      const range = document.createElement('input');
+
+      previous.type = next.type = 'button';
+      previous.className = next.className = 'fn-scroll-btn';
+      previous.textContent = '‹';
+      next.textContent = '›';
+      previous.setAttribute('aria-label', 'Ver ofertas anteriores: ' + sectionName);
+      next.setAttribute('aria-label', 'Ver más ofertas: ' + sectionName);
+
+      range.type = 'range';
+      range.className = 'fn-scroll-range';
+      range.min = '0';
+      range.max = '0';
+      range.step = '1';
+      range.value = '0';
+      range.setAttribute('aria-label', 'Desplazar ofertas: ' + sectionName);
+      [previous, range, next].forEach(el => el.setAttribute('aria-controls', row.id));
+      controls.append(previous, range, next);
+
+      row.classList.add('fn-row-managed');
+      row.tabIndex = 0;
+      row.setAttribute('role', 'region');
+      row.setAttribute('aria-label', 'Ofertas: ' + sectionName);
+
+      let restaurar = true;
+      const sincronizar = () => {
+        if (!row.isConnected || row.clientWidth === 0) {
+          controls.hidden = true;
+          return;
+        }
+        const max = Math.max(0, row.scrollWidth - row.clientWidth);
+        if (restaurar) {
+          row.scrollLeft = Math.min(max, fnRowPositions.get(key) || 0);
+          restaurar = false;
+        }
+        const posicion = Math.max(0, Math.min(max, row.scrollLeft));
+        controls.hidden = max <= 1;
+        range.max = String(max);
+        range.value = String(Math.round(posicion));
+        range.setAttribute('aria-valuetext', Math.round(max ? posicion * 100 / max : 0) + '%');
+        previous.disabled = posicion <= 1;
+        next.disabled = posicion >= max - 1;
+        fnRowPositions.set(key, posicion);
+      };
+      const mover = direction => {
+        row.scrollLeft += direction * Math.max(1, Math.floor(row.clientWidth * .85));
+        sincronizar();
+      };
+
+      previous.addEventListener('click', () => mover(-1));
+      next.addEventListener('click', () => mover(1));
+      range.addEventListener('input', () => {
+        row.scrollLeft = Number(range.value);
+        sincronizar();
+      });
+      row.addEventListener('scroll', sincronizar, { passive: true });
+      row.addEventListener('keydown', event => {
+        if (event.target !== row) return;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          mover(event.key === 'ArrowRight' ? 1 : -1);
+        }
+      });
+      const observer = new ResizeObserver(sincronizar);
+      observer.observe(row);
+      fnRowObservers.push(observer);
+      sincronizar();
+    }
+
     function renderFortniteShop(data) {
+      if (fnRowShopHash !== data.shopHash) {
+        fnRowPositions.clear();
+        fnRowShopHash = data.shopHash;
+      }
+      fnRowObservers.forEach(observer => observer.disconnect());
+      fnRowObservers = [];
       fortniteShopData = data;
 
       const root = $('fnShopSections');
       const count = $('fnOfferCount');
       const status = $('fnShopStatus');
 
-      count.textContent = `${Number(data.totalOffers || 0).toLocaleString()} ofertas hoy`;
+      const supplemental = Number(data.catalogOnlyCount || 0);
+      count.textContent = `${Number(data.totalOffers || 0).toLocaleString()} ofertas hoy` +
+        (supplemental ? ` · ${supplemental.toLocaleString()} sin canje habilitado` : '');
       status.classList.remove('show');
       status.textContent = '';
 
@@ -1923,7 +2051,7 @@
 
       const sections = Array.isArray(data.sections) ? data.sections : [];
 
-      sections.forEach((section) => {
+      sections.forEach((section, sectionIndex) => {
         const offers = Array.isArray(section.offers) ? section.offers : [];
         if (!offers.length) return;
 
@@ -1939,17 +2067,149 @@
 
         const row = document.createElement('div');
         row.className = 'fn-row';
+        row.id = 'fnShopRow-' + sectionIndex;
 
         offers.forEach((offer) => {
           row.appendChild(renderFortniteOfferCard(offer));
         });
 
-        sectionEl.appendChild(head);
-        sectionEl.appendChild(row);
+        const controls = document.createElement('div');
+        controls.className = 'fn-scroll-controls';
+        controls.hidden = true;
+
+        sectionEl.append(head, row, controls);
         root.appendChild(sectionEl);
+        const sectionName = section.name || 'Fortnite';
+        const sectionKey = JSON.stringify([sectionName, section.index ?? null, section.rank ?? null]);
+        configurarDesplazamientoFortnite(row, controls, sectionName, sectionKey);
       });
 
       iniciarCountdownFortnite(data.nextRotationAt);
+    }
+
+    // El servidor de GEO ARMY sigue siendo la única autoridad para canjes.
+    // La fuente pública solo completa la visualización de una rotación idéntica.
+    function completarCatalogoFortnite(data, proveedor) {
+      if (!proveedor || proveedor.hash !== data.shopHash ||
+          Date.parse(proveedor.date) !== Date.parse(data.shopDate) ||
+          !Array.isArray(proveedor.entries) ||
+          proveedor.entries.length !== Number(data.totalEntriesFromFortnite)) return data;
+
+      const multiplier = Number(data.pricing && data.pricing.vbuckToGcoinMultiplier);
+      if (!Number.isFinite(multiplier) || multiplier <= 0) return data;
+
+      const sections = (data.sections || []).map(section => ({
+        ...section, offers: [...(section.offers || [])]
+      }));
+      const known = new Set(sections.flatMap(section => section.offers.map(offer => offer.offerId)));
+      const text = value => typeof value === 'string' ? value.trim() : '';
+      const https = value => {
+        if (typeof value !== 'string') return '';
+        try {
+          const url = new URL(value);
+          return url.protocol === 'https:' ? url.href : '';
+        } catch (_) { return ''; }
+      };
+      let added = 0;
+
+      for (const entry of proveedor.entries) {
+        if (!entry || !text(entry.offerId) || known.has(entry.offerId)) continue;
+
+        // Actualmente la API también publica autos, pistas, instrumentos y kits.
+        // No se inventan nombres ni precios si los datos de un tipo faltan.
+        const groups = [
+          ['brItems', 'Fortnite'],
+          ['cars', 'Vehículos'],
+          ['tracks', 'Pistas de improvisación'],
+          ['instruments', 'Instrumentos'],
+          ['legoKits', 'LEGO']
+        ];
+        const group = groups.find(([key]) => Array.isArray(entry[key]) && entry[key].length);
+        if (!group) continue;
+        const [kind, fallbackSection] = group;
+        const items = entry[kind];
+        const item = items.find(x => x && (text(x.name) || text(x.title)));
+        if (!item) continue;
+        const name = text(entry.bundle && entry.bundle.name) || text(item.name) || text(item.title);
+        if (!name || !Number.isInteger(entry.regularPrice) || !Number.isInteger(entry.finalPrice) ||
+            entry.regularPrice < 0 || entry.finalPrice < 0 || entry.regularPrice < entry.finalPrice) continue;
+        const regularPriceGcoins = entry.regularPrice * multiplier;
+        const finalPriceGcoins = entry.finalPrice * multiplier;
+        if (!Number.isSafeInteger(regularPriceGcoins) || !Number.isSafeInteger(finalPriceGcoins)) continue;
+
+        const layout = entry.layout || {};
+        const sectionName = text(layout.name) || fallbackSection;
+        const sectionIndex = Number.isInteger(layout.index) ? layout.index : null;
+        const sectionRank = Number.isInteger(layout.rank) ? layout.rank : null;
+        let section = sections.find(s =>
+          text(s.name) === sectionName && s.index === sectionIndex && s.rank === sectionRank
+        );
+        if (!section) {
+          section = { name: sectionName, index: sectionIndex, rank: sectionRank, offers: [] };
+          sections.push(section);
+        }
+        const render = entry.newDisplayAsset && entry.newDisplayAsset.renderImages;
+        const images = item.images || {};
+        const image = https(entry.bundle && entry.bundle.image) ||
+          https(Array.isArray(render) && render.find(x => x && https(x.image))?.image) ||
+          https(item.albumArt) || https(images.large) || https(images.small) ||
+          https(images.featured) || https(images.icon);
+        const type = kind === 'tracks' ? 'Pista de improvisación' :
+          kind === 'cars' ? 'Vehículo · ' + (text(item.type && item.type.displayValue) || 'Accesorio') :
+          text(item.type && item.type.displayValue) || fallbackSection;
+
+        section.offers.push({
+          offerId: entry.offerId,
+          name,
+          type,
+          image,
+          colors: entry.colors,
+          itemCount: items.length,
+          giftable: entry.giftable === true,
+          regularPriceGcoins,
+          finalPriceGcoins,
+          discountGcoins: regularPriceGcoins - finalPriceGcoins,
+          outDate: entry.outDate,
+          catalogOnly: true,
+          purchase: null
+        });
+        known.add(entry.offerId);
+        added++;
+      }
+      if (!added) return data;
+
+      // Los artículos sin layout se agrupan en su categoría real, al final.
+      sections.sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER));
+      return {
+        ...data,
+        sections,
+        totalOffers: sections.reduce((count, section) => count + section.offers.length, 0),
+        catalogOnlyCount: added
+      };
+    }
+
+    async function obtenerCatalogoComplementarioFortnite(data) {
+      const expected = Number(data.totalEntriesFromFortnite);
+      if (!Number.isFinite(expected) || expected <= Number(data.totalOffers)) return;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6500);
+      try {
+        const res = await fetch('https://fortnite-api.com/v2/shop?language=es-419', {
+          signal: controller.signal,
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer'
+        });
+        if (!res.ok) return;
+        const raw = await res.json();
+        if (raw.status !== 200 || fortniteShopData !== data) return;
+        const complete = completarCatalogoFortnite(data, raw.data);
+        if (complete !== data) renderFortniteShop(complete);
+      } catch (_) {
+        // Un fallo del proveedor complementario nunca impide usar el catálogo
+        // autorizado de GEO ARMY.
+      } finally {
+        clearTimeout(timeout);
+      }
     }
 
     async function cargarFortniteShop(force = false) {
@@ -1969,6 +2229,7 @@
         }
 
         renderFortniteShop(data);
+        void obtenerCatalogoComplementarioFortnite(data);
       } catch (e) {
         status.textContent = 'La tienda de Fortnite no pudo cargarse en este momento. El resto de Geo Army sigue disponible.';
         status.classList.add('show');
