@@ -36,7 +36,7 @@
   </head>
   <body>
     <main>
-      <b>GEO ARMY · 24 DIC</b>
+      <b>GEO ARMY · RAID</b>
       <h1>Raid del Grinch</h1>
       <p id="statusRaid">Verificando sesión…</p>
       <button hidden id="loginRaid">Entrar con Twitch</button>
@@ -60,7 +60,7 @@
       headers: { Authorization: await token() },
       signal: AbortSignal.timeout(12000),
     });
-    if (!response.ok) throw Error();
+    if (!response.ok) throw Object.assign(Error(), { status: response.status });
     return (await response.json()).token;
   }
   try {
@@ -89,9 +89,16 @@
       });
     }
     window.startRaid(token, location.hash === "#obs", images, login, first);
-  } catch {
+  } catch (error) {
     status.textContent =
-      "Acceso exclusivo OWNER · Verifica tu sesión o vuelve a intentar.";
+      error.status === 409
+        ? "Sala llena · 30 plazas, incluida la de Santa. Recarga para volver a intentar."
+        : error.status === 423
+          ? "El acceso público está cerrado."
+          : error.status === 503
+            ? "Servicio temporalmente no disponible. Vuelve a intentar."
+            : "Inicia sesión con tu cuenta de Twitch de GEO ARMY.";
+    if ([409, 423, 503].includes(error.status)) return;
     const btn = document.getElementById("loginRaid");
     btn.hidden = false;
     btn.onclick = () =>
