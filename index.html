@@ -787,16 +787,25 @@
     const client = window.GeoArmyAccount?.client;
     if (!client) return;
     const {data} = await client.auth.getSession();
-    if (!data.session) return;
-    const owner = await client.rpc('ga_is_my_owner_v1');
-    if (owner.error || owner.data !== true) return;
+    let publicTrial = false;
+    if (Date.now() < Date.parse('2026-12-22T00:00:00-05:00')) {
+      try {
+        const status = await fetch('https://geoarmy.duckdns.org/raid/status', {cache:'no-store',signal:AbortSignal.timeout(4000)});
+        publicTrial = status.ok && (await status.json()).open === true;
+      } catch {}
+    }
+    if (!publicTrial) {
+      if (!data.session) return;
+      const owner = await client.rpc('ga_is_my_owner_v1');
+      if (owner.error || owner.data !== true) return;
+    }
     const raid = document.createElement('a');
     raid.href = '/raid/';
     raid.className = 'v3-join-btn';
-    raid.textContent = '🎄 Raid del Grinch';
+    raid.textContent = publicTrial ? '🎄 Raid · Prueba' : '🎄 Raid del Grinch';
     document.querySelector('.v3-nav .v3-auth')?.prepend(raid);
     client.auth.onAuthStateChange((event, session) => {
-      if (session?.user.id !== data.session.user.id) raid.remove();
+      if (!publicTrial && session?.user.id !== data.session.user.id) raid.remove();
     });
   })().catch(() => {});
   </script>
