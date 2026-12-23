@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script src="js/geoarmy-season.js?v=20261222-calendar"></script>
+  <script src="js/geoarmy-season.js?v=20261223-exclusive"></script>
   <link rel="stylesheet" href="css/seasons/ano-nuevo-2027-home.css?v=20261222"/>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -924,7 +924,8 @@
     var pin=document.getElementById('gaAwardsPin');
     if(!pin)return;
     var start=Date.parse('2026-12-01T00:00:00-05:00');
-    function update(){pin.hidden=Date.now()<start || window.GeoArmySeason?.id==='ano-nuevo-2027';}
+    var end=Date.parse('2026-12-26T00:00:00-05:00');
+    function update(){pin.hidden=Date.now()<start || Date.now()>=end;}
     update();setInterval(update,1000);
     document.addEventListener('visibilitychange',function(){if(!document.hidden)update();});
   })();
