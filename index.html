@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <script defer src="js/geoarmy-season.js?v=20261201"></script>
+  <script src="js/geoarmy-season.js?v=20261222-calendar"></script>
+  <link rel="stylesheet" href="css/seasons/ano-nuevo-2027-home.css?v=20261222"/>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <link rel="preload" as="image" href="assets/navidad/planeta-santa-fase-01.webp" fetchpriority="high"/>
@@ -304,7 +305,7 @@
   betterstack('init', { environment: 'production' });
 </script>
   <link rel="stylesheet" href="css/plus-pin.css?v=20261204-relic-hover2"/>
-  <script defer src="js/navidad-perfiles-2026.js?v=20261201"></script>
+  <script defer src="js/navidad-perfiles-2026.js?v=20261222"></script>
   <style>
     /* Awards: emblema dorado WebP transparente, animación CSS ligera. */
     .v3-planet-nav a.ga-awards-pin{z-index:5;--mx:112%;--my:18.1%}
@@ -550,8 +551,40 @@
               <span class="world-02-open-sub">Explora las seis actividades de Navidad</span>
             </div>
           </div>
+          <section id="gaNewYearLab" aria-label="Mundo 02 — Año Nuevo 2027" hidden>
+            
+            <h2 class="ga-ny-title">El comienzo de una nueva era</h2>
+            <div class="ga-ny-art" id="gaNyArt">
+              <div class="ga-ny-fallback" aria-hidden="true"><strong>2027</strong></div>
+              <img class="ga-ny-planet" id="gaNyPlanet" alt="Planeta de Año Nuevo con el palacio de los Awards, el reloj de medianoche" width="1100" height="1100" decoding="async">
+              <a href="awards-2026.html" class="ga-ny-pin ga-ny-pin-awards" aria-label="GEO ARMY Awards 2026">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 4-2 6-5 6s-5-2-5-6V3Zm0 2H3v2c0 3 2 4 5 4m9-6h4v2c0 3-2 4-5 4M12 14v5m-5 2h10m-8-2h6"/></svg>
+                <span class="ga-ny-pin-label">AWARDS 2026</span>
+              </a>
+              
+            </div>
+            <p id="gaNyClockLabel">Cuenta regresiva · medianoche de Nueva York</p>
+            <div class="ga-ny-count" role="timer" aria-label="Tiempo restante hasta 2027">
+              <span><b data-ny-unit="d">--</b><small>DÍAS</small></span>
+              <span><b data-ny-unit="h">--</b><small>HORAS</small></span>
+              <span><b data-ny-unit="m">--</b><small>MIN</small></span>
+              <span><b data-ny-unit="s">--</b><small>SEG</small></span>
+            </div>
+            
+            <section id="gaNyWorld" aria-label="Año Nuevo alrededor del mundo" hidden>
+              <h3>GEO ARMY ALREDEDOR DEL MUNDO</h3>
+              <strong id="gaNyWorldCount">—</strong>
+              <p id="gaNyWorldNext">Sincronizando las celebraciones internacionales…</p>
+              <details><summary>Ver países de la comunidad</summary><ul id="gaNyWorldList"></ul></details>
+              <p id="gaNyWorldNote">Consultando la hora oficial.</p>
+            </section>
+            
+            <a class="ga-ny-archive" href="navidad-regalo.html">Consultar mi regalo de Navidad</a>
+            
+            <canvas id="gaNyFireworks" aria-hidden="true" hidden></canvas>
+          </section>
+          <div id="gaWorld02Closed" class="v3-world-locked world-02-coming-soon" aria-label="Mundo 02 — Próximamente" hidden><img src="world-02-proximamente.png" alt="Mundo 02 — Próximamente" class="v3-world-planet-img world-02-teaser" loading="lazy"/><a class="ga-ny-archive" href="navidad-regalo.html">Consultar mi regalo de Navidad</a></div>
         </div>
-        <script>window.__gaSantaMounted = true;</script>
 
         <!-- Mundo 03 — Fortnite Infinite: portal de presentación, acceso pendiente de apertura. -->
         <div class="v3-world-slide v3-world-slide-03">
@@ -571,6 +604,22 @@
       </div>
 
       <div class="v3-world-hint">‹ Desliza para explorar ›</div>
+      <details id="gaNewYearServices" hidden>
+        <summary>Servicios de GEO ARMY</summary>
+        <nav aria-label="Servicios durante Año Nuevo">
+          <a href="awards-2026.html">Awards 2026</a>
+          <a href="ganadores.html">Ganadores</a>
+          <a href="ranking.html">Ranking</a>
+          <a href="puntos.html">Ruleta de Subs</a>
+          
+          <a href="tienda.html">Tienda</a>
+          <a href="misiones.html">Misiones</a>
+          <a href="comunidad.html">Comunidad</a>
+          <a href="mi-geoarmy.html">Mi Geo Army</a>
+          <button type="button" id="gaNyPlusLink" hidden>Geo Army Plus</button><button type="button" id="gaNyModLink" hidden>Control Room</button><button type="button" id="gaNyFortniteLink" hidden>Fortnite Infinite</button>
+        </nav>
+      </details>
+      <aside id="gaNyPersonal" role="status" hidden><p id="gaNyPersonalText"></p></aside>
     </section>
 
   </div>
@@ -776,9 +825,17 @@
 
   <script src="js/premium.js"></script>
   <script src="js/geoarmy-config.js"></script>
-  <script src="js/navidad-lanzamiento.js?v=1"></script>
   <script src="js/geoarmy-ranks.js"></script>
   <script src="js/geoarmy-account.js"></script>
+  <aside id="gaNyCelebration" role="status" aria-live="polite" hidden>
+    <div id="gaNyCelebrationFlags" hidden></div>
+    <strong id="gaNyCelebrationTitle"></strong>
+    <small id="gaNyCelebrationSubtitle"></small>
+    <button type="button" id="gaNyCelebrationClose" aria-label="Cerrar celebración">×</button>
+  </aside>
+  <script defer src="js/ano-nuevo-2027-home.js?v=20261222"></script>
+  <script defer src="js/ano-nuevo-2027-fx.js?v=20261222"></script>
+  <script defer src="js/ano-nuevo-2027-world.js?v=20261222"></script>
 
   <script defer src="js/fortnite-owner-preview.js?v=20261206-public1"></script>
   <script src="js/index-racha.js?v=1"></script>
@@ -867,7 +924,7 @@
     var pin=document.getElementById('gaAwardsPin');
     if(!pin)return;
     var start=Date.parse('2026-12-01T00:00:00-05:00');
-    function update(){pin.hidden=Date.now()<start;}
+    function update(){pin.hidden=Date.now()<start || window.GeoArmySeason?.id==='ano-nuevo-2027';}
     update();setInterval(update,1000);
     document.addEventListener('visibilitychange',function(){if(!document.hidden)update();});
   })();
