@@ -9,7 +9,7 @@
   var PAGES={'index':'native','ranking':'full','ganadores':'full','mi-geoarmy':'full','plus':'full','misiones':'full','comunidad':'full','puntos':'full','guia':'full','pinatas':'full','streamer-vs-viewer':'full'};
   var profile=PAGES[page];if(!profile)return;
   var start=Date.parse('2026-12-01T00:00:00-05:00'), end=Date.parse('2026-12-26T00:00:00-05:00');
-  var nyEnd=Date.parse('2027-01-01T02:00:00-05:00'), exclusiveAt=Date.parse('2026-12-31T00:00:00-05:00');
+  var nyEnd=Date.parse('2027-01-01T02:00:00-05:00'), exclusiveAt=end;
   function seasonAt(t){return t>=start&&t<end?'navidad-2026':t>=end&&t<nyEnd?'ano-nuevo-2027':'original';}
   var initial=seasonAt(Date.now()), exclusive=initial==='ano-nuevo-2027'&&Date.now()>=exclusiveAt;
   window.GeoArmySeason={id:initial,exclusive:exclusive,officialAt:seasonAt,newYearEnd:nyEnd};
