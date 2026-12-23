@@ -5,7 +5,7 @@
   var script = document.currentScript;
   var base = script && script.src ? new URL('../', script.src).href : './';
   var start = Date.parse('2026-12-01T00:00:00-05:00');
-  var end = Date.parse('2027-01-01T00:00:00-05:00');
+  var end = Date.parse('2026-12-26T00:00:00-05:00');
   var sheet;
   function update() {
     var now = Date.now();

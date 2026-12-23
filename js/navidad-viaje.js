@@ -36,6 +36,7 @@
     ES: { n: 'España',        f: 'es', tz: 1,  lon: -3.7,  lab: [566, 220, 'l'] },
     UY: { n: 'Uruguay',       f: 'uy', tz: -3, lon: -56.2, lab: [404, 548, 'r'] },
     AR: { n: 'Argentina',     f: 'ar', tz: -3, lon: -58.4, lab: [404, 590, 'r'] },
+    BO: { n: 'Bolivia',        f: 'bo', tz: -4, lon: -68.12, lab: [405, 493, 'r'] },
     VE: { n: 'Venezuela',     f: 've', tz: -4, lon: -66.9, lab: [352, 374, 'r'] },
     DO: { n: 'Rep. Dominicana', long: 'República Dominicana', f: 'do', tz: -4, lon: -69.9, lab: [350, 322, 'r'] },
     CO: { n: 'Colombia',      f: 'co', tz: -5, lon: -74.1, lab: [334, 412, 'r'] },
@@ -47,7 +48,7 @@
     GT: { n: 'Guatemala',     f: 'gt', tz: -6, lon: -90.5, lab: [168, 342, 'l'] },
     MX: { n: 'México',        f: 'mx', tz: -6, lon: -99.1, lab: [168, 312, 'l'] }
   };
-  const DEFAULT_CODES = ['KR', 'ES', 'AR', 'UY', 'DO', 'VE', 'CO', 'PE', 'EC', 'PA', 'MX', 'GT', 'CR', 'SV', 'UM'];
+  const DEFAULT_CODES = ['KR', 'ES', 'AR', 'UY', 'DO', 'VE', 'CO', 'PE', 'EC', 'PA', 'MX', 'GT', 'CR', 'SV', 'UM', 'BO'];
   const POLE = [1300, 92];                       // Polo Norte (referencia visual en el mapa)
   const START = Date.UTC(2026, 11, 24, 5, 0, 0);  // 24 dic 00:00 ET
   const END = Date.UTC(2026, 11, 25, 5, 0, 0);    // 25 dic 00:00 ET

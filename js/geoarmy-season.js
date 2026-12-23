@@ -8,7 +8,14 @@
   var page=rel.replace(/index\.html$/,'').replace(/\.html$/,'').replace(/\/$/,'')||'index';
   var PAGES={'index':'native','ranking':'full','ganadores':'full','mi-geoarmy':'full','plus':'full','misiones':'full','comunidad':'full','puntos':'full','guia':'full','pinatas':'full','streamer-vs-viewer':'full'};
   var profile=PAGES[page];if(!profile)return;
-  var start=Date.parse('2026-12-01T00:00:00-05:00'), end=Date.parse('2027-01-01T00:00:00-05:00');
+  var start=Date.parse('2026-12-01T00:00:00-05:00'), end=Date.parse('2026-12-26T00:00:00-05:00');
+  var nyEnd=Date.parse('2027-01-01T02:00:00-05:00'), exclusiveAt=Date.parse('2026-12-31T00:00:00-05:00');
+  function seasonAt(t){return t>=start&&t<end?'navidad-2026':t>=end&&t<nyEnd?'ano-nuevo-2027':'original';}
+  var initial=seasonAt(Date.now()), exclusive=initial==='ano-nuevo-2027'&&Date.now()>=exclusiveAt;
+  window.GeoArmySeason={id:initial,exclusive:exclusive,officialAt:seasonAt,newYearEnd:nyEnd};
+  root.setAttribute('data-ga-calendar-season',initial);
+  if(page==='index'&&initial==='ano-nuevo-2027'){root.setAttribute('data-ga-season',initial);if(exclusive)root.setAttribute('data-ga-ny-exclusive','1');}
+  function calendarCheck(){var t=Date.now(),id=seasonAt(t);if(page==='index'&&(id!==initial||(id==='ano-nuevo-2027'&&(t>=exclusiveAt)!==exclusive))){location.reload();return;}update();}
   var state=false,sheets=[],fx=null,glow=null;
     var LAYERS = {
       snow: '<div class="ga-xmas-snow"><i class="ga-sn-far"></i><i class="ga-sn-near"></i></div>',
@@ -47,9 +54,9 @@
   }
   function ready(){
     if(!document.querySelector('script[src*="navidad-perfiles-2026.js"]')){
-      var p=document.createElement('script');p.src=new URL('js/navidad-perfiles-2026.js?v=20261201',base).href;p.async=true;document.head.appendChild(p);
+      var p=document.createElement('script');p.src=new URL('js/navidad-perfiles-2026.js?v=20261222',base).href;p.async=true;document.head.appendChild(p);
     }
-    update();setInterval(update,1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)update();});
+    calendarCheck();setInterval(calendarCheck,1000);document.addEventListener('visibilitychange',function(){if(!document.hidden)calendarCheck();});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();

@@ -16,7 +16,7 @@
      serverNow : ISO-8601 (hora oficial; sin ella la página permanece en "sincronizando"),
      member    : { loggedIn: bool, displayName: string|null, country: 'MX'|null },
      participation : { status: 'participant'|'not_participating'|'unknown' },          // informativo; NO revela el resultado
-     gift      : { state: 'waiting'|'available'|'opened'|'unavailable', availableAt: ISO|null },
+     gift      : { state: 'waiting'|'available'|'opened'|'unavailable'|'expired', availableAt: ISO|null, expiresAt: ISO|null },
      result    : null | { authorized: true, kind: 'vbucks'|'coal', amount?: number },   // solo con gift.state='opened'
      opened    : null | { at: ISO },
      credit    : null | { status: 'pending'|'credited'|'review'|'not_applicable', at?: ISO },
@@ -62,6 +62,7 @@
     if (!model.connected) return 'sync';
     var s = model.gift.state;
     if (s === 'opened' && hasResult()) return 'abierto';
+    if (s === 'expired' || (!PV && (s === 'waiting' || s === 'available') && model.gift.expiresAt && now() >= model.gift.expiresAt)) return 'expired';
     if (s === 'available') return 'disponible';
     if (s === 'waiting') return 'espera';
     return 'sync';
@@ -78,8 +79,8 @@
     }
     if (d.participation && typeof d.participation.status === 'string') model.participation = { status: d.participation.status };
     if (d.gift && typeof d.gift === 'object') {
-      var st = ['waiting', 'available', 'opened', 'unavailable'].indexOf(d.gift.state) >= 0 ? d.gift.state : 'unknown';
-      model.gift = { state: st, availableAt: isIso(d.gift.availableAt) ? Date.parse(d.gift.availableAt) : null };
+      var st = ['waiting', 'available', 'opened', 'unavailable', 'expired'].indexOf(d.gift.state) >= 0 ? d.gift.state : 'unknown';
+      model.gift = { state: st, availableAt: isIso(d.gift.availableAt) ? Date.parse(d.gift.availableAt) : null, expiresAt: isIso(d.gift.expiresAt) ? Date.parse(d.gift.expiresAt) : null };
       ui.refreshAsked = false;
     }
     // El resultado solo se adopta si el servidor lo autoriza explícitamente y el regalo figura como abierto.
@@ -100,6 +101,7 @@
     leadWait: 'Santa sigue ocupado en el Polo Norte. Pronto podrás abrir tu regalo y descubrir qué dejó para ti en Geo Army.',
     leadReady: '¡Llegó el momento! Santa ya tiene tu regalo preparado. Ábrelo y descubre qué dejó para ti en Geo Army.',
     leadDone: 'Tu regalo ya está abierto. Santa lo dejó para ti con mucho cariño.',
+    leadExpired: 'La ventana para abrir regalos de Navidad ha terminado.',
     wait: 'Santa todavía está preparando tu regalo',
     sync: 'Esperando la confirmación del servidor…',
     err: 'No pudimos consultar el servidor. Inténtalo de nuevo en unos minutos.',
@@ -141,11 +143,12 @@
     var lead = $('g-lead'), status = $('g-status'), count = $('g-count'), btn = $('g-open');
     if (ui.phase === 'opening') { /* no cambiar textos durante la animación */ }
     else if (result) lead.textContent = T.leadDone;
-    else lead.textContent = v === 'disponible' ? T.leadReady : v === 'espera' ? T.leadWait : T.leadSync;
+    else lead.textContent = v === 'disponible' ? T.leadReady : v === 'espera' ? T.leadWait : v === 'expired' ? T.leadExpired : T.leadSync;
     if (!result && ui.phase !== 'opening') {
       if (v === 'sync') { status.textContent = model.member.loggedIn === false ? 'Inicia sesión con Twitch desde tu perfil para consultar tu regalo.' : model.gift.state === 'unavailable' ? 'Tu cuenta no dispone de un regalo navideño.' : model.error ? T.err : T.sync; }
       else if (v === 'espera') status.textContent = model.gift.availableAt ? T.wait : 'Santa todavía está confirmando la lista definitiva.';
-      else if (!status.dataset.err) status.textContent = '';
+      else if (v === 'expired') status.textContent = 'El regalo debía abrirse el 25 de diciembre, antes de las 12:00 a. m. del día 26 (hora del Este).';
+      else if (!status.dataset.err) status.textContent = 'Disponible hasta las 11:59 p. m. ET del 25 de diciembre.';
     }
     btn.disabled = !(v === 'disponible' && ui.phase === 'closed' && !ui.busy && !model.error && (PV || openHandler));
     btn.setAttribute('aria-disabled', btn.disabled ? 'true' : 'false');
@@ -198,7 +201,9 @@
     var sg = document.createElement('p'); sg.className = 'sign'; sg.textContent = L.sign; body.appendChild(sg);
   }
   function tick() {
-    var v = view(), c = $('g-count'); if (v !== 'espera' || !model.gift.availableAt) return;
+    var v = view(), c = $('g-count');
+    if (v === 'expired' && page.dataset.view !== 'expired' && !ui.busy) { render(); return; }
+    if (v !== 'espera' || !model.gift.availableAt) return;
     var n = now(), left = model.gift.availableAt - n;
     if (left > 0) { c.innerHTML = '<small>Santa entrega tu regalo en</small>' + fmtCount(left); ui.refreshAsked = false; }
     else {
@@ -224,6 +229,7 @@
       if (!payload) throw new Error('sin respuesta');
       merge(payload);
     } catch (e) { fail(); return; }
+    if (view() === 'expired') { ui.busy = false; render(); return; }
     if (!(model.gift.state === 'opened' && hasResult())) { fail(); return; }
     ui.fresh = true; ui.tab = 'letter'; ui.phase = 'opening'; render();
     var item = $('g-item'); item.dataset.k = model.result.kind === 'coal' ? 'carbon' : 'vbucks'; item.src = 'assets/navidad/regalo/' + (model.result.kind === 'coal' ? 'carbon.webp' : 'vbucks.webp'); item.hidden = false;
