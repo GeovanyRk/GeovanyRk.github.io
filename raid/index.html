@@ -49,7 +49,13 @@
 (async () => {
   const api = "https://geoarmy.duckdns.org/raid/";
   const status = document.getElementById("statusRaid");
+  let step = "CUENTA";
   const token = async () => {
+    step = "CUENTA";
+    if (!window.GeoArmyAccount?.client?.auth) {
+      step = "MODULO";
+      throw new TypeError();
+    }
     const { data } = await window.GeoArmyAccount.client.auth.getSession();
     if (!data.session) throw Error();
     return "Bearer " + data.session.access_token;
@@ -58,6 +64,7 @@
   const temporary = e => e.status === 429 || e.status >= 500 ||
     ["TimeoutError", "AbortError", "TypeError"].includes(e.name);
   async function request(path, authorization, method) {
+    step = method === "POST" ? "ACCESO" : "DESCARGA";
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), method === "POST" ? 12000 : 30000);
     try {
@@ -75,7 +82,7 @@
       try { return await fn(); }
       catch (error) {
         if (launched || n >= 3 || !temporary(error)) throw error;
-        status.textContent = message + " · Reintentando " + (n + 1) + "/3…";
+        status.textContent = message + " · " + step + " · Reintentando " + (n + 1) + "/3…";
         await new Promise(resolve => setTimeout(resolve, (850 + Math.random() * 900) * 2 ** n));
       }
     }
@@ -117,7 +124,20 @@
     window.startRaid(token, location.hash === "#obs", images, login, first);
   } catch (error) {
     if (temporary(error)) {
-      status.textContent = "No se pudo completar la conexión. Reintenta sin cerrar tu sesión.";
+      const problem = error.status ? "HTTP " + error.status :
+        error.name === "AbortError" || error.name === "TimeoutError" ? "TIEMPO" : "RED";
+      let detail = step === "MODULO" ? "No se cargó el módulo de cuenta. Abre el enlace en Chrome o Safari." :
+        step === "CUENTA" ? "No se pudo leer tu sesión. Abre GEO ARMY en una pestaña normal e inicia sesión." :
+        "Vuelve a intentar sin cerrar tu sesión.";
+      if (step === "ACCESO" && !error.status) {
+        try {
+          const check = await fetch(api + "status", {cache:"no-store", signal:AbortSignal.timeout(4500)});
+          detail = check.ok ? "La sala responde, pero falló la solicitud de acceso. Prueba con otra red." : "El servicio de entrada no responde correctamente.";
+        } catch {
+          detail = "No se pudo contactar con Raid. Cambia entre Wi-Fi y datos móviles.";
+        }
+      }
+      status.textContent = "[" + step + " · " + problem + "] " + detail;
       const retryButton = document.getElementById("loginRaid");
       retryButton.textContent = "Reintentar";
       retryButton.hidden = false;
