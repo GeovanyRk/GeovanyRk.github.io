@@ -54,24 +54,48 @@
     if (!data.session) throw Error();
     return "Bearer " + data.session.access_token;
   };
-  async function login() {
-    const response = await fetch(api + "session", {
-      method: "POST",
-      headers: { Authorization: await token() },
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) throw Object.assign(Error(), { status: response.status });
-    return (await response.json()).token;
-  }
-  try {
-    const first = await login();
-    const asset = async (path) => {
+  let launched = false;
+  const temporary = e => e.status === 429 || e.status >= 500 ||
+    ["TimeoutError", "AbortError", "TypeError"].includes(e.name);
+  async function request(path, authorization, method) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), method === "POST" ? 12000 : 30000);
+    try {
       const response = await fetch(api + path, {
-        headers: { Authorization: "Bearer " + first },
+        method, headers: { Authorization: authorization }, signal: controller.signal,
       });
-      if (!response.ok) throw Error();
-      return URL.createObjectURL(await response.blob());
-    };
+      if (!response.ok) throw Object.assign(Error(), { status: response.status });
+      return method === "POST" ? (await response.json()).token : URL.createObjectURL(await response.blob());
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  async function retry(fn, message) {
+    for (let n = 0; ; n++) {
+      try { return await fn(); }
+      catch (error) {
+        if (launched || n >= 3 || !temporary(error)) throw error;
+        status.textContent = message + " · Reintentando " + (n + 1) + "/3…";
+        await new Promise(resolve => setTimeout(resolve, (850 + Math.random() * 900) * 2 ** n));
+      }
+    }
+  }
+  const login = () => retry(async () => request("session", await token(), "POST"), "Verificando sesión");
+  try {
+    let first, issued = 0, refreshing;
+    async function ensurePass() {
+      if (first && Date.now() - issued < 20000) return first;
+      if (!refreshing) refreshing = login().then(pass => {
+        issued = Date.now();
+        first = pass;
+        return pass;
+      }).finally(() => { refreshing = null; });
+      return refreshing;
+    }
+    await ensurePass();
+    status.textContent = "Cargando la arena…";
+    const asset = path => retry(async () =>
+      request(path, "Bearer " + await ensurePass(), "GET"), "Cargando la arena");
     const images = {};
     await Promise.all(
       ["poses", "arena"].map(
@@ -88,13 +112,23 @@
         document.head.append(script);
       });
     }
+    await ensurePass();
+    launched = true;
     window.startRaid(token, location.hash === "#obs", images, login, first);
   } catch (error) {
+    if (temporary(error)) {
+      status.textContent = "No se pudo completar la conexión. Reintenta sin cerrar tu sesión.";
+      const retryButton = document.getElementById("loginRaid");
+      retryButton.textContent = "Reintentar";
+      retryButton.hidden = false;
+      retryButton.onclick = () => location.reload();
+      return;
+    }
     status.textContent =
       error.status === 409
         ? "Sala llena · 30 plazas, incluida la de Santa. Recarga para volver a intentar."
         : error.status === 423
-          ? "El acceso público está cerrado."
+          ? "La sala está cerrada o la partida ya comenzó."
           : error.status === 503
             ? "Servicio temporalmente no disponible. Vuelve a intentar."
             : "Inicia sesión con tu cuenta de Twitch de GEO ARMY.";
