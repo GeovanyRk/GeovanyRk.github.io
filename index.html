@@ -3,6 +3,7 @@
 <head>
   <script src="js/geoarmy-season.js?v=20261223-exclusive"></script>
   <link rel="stylesheet" href="css/seasons/ano-nuevo-2027-home.css?v=20261222"/>
+  <link rel="stylesheet" href="css/metas-pin.css?v=20261223-1"/>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <link rel="preload" as="image" href="assets/navidad/planeta-santa-fase-01.webp" fetchpriority="high"/>
@@ -417,6 +418,12 @@
              para caer sobre zonas oscuras del planeta, con buen espacio
              entre pins y respecto al logo. Ya no son un octágono perfecto. -->
         <div class="v3-planet-nav" id="v3PlanetNav">
+          <a id="gaMetasMainPin" href="metas.html" class="ga-metas-main-pin" hidden style="--mx:48.7%; --my:81.5%;" aria-label="Metas · Próximamente">
+            <span class="v3-marker-label">Metas</span>
+            <span class="v3-marker-icon ga-metas-orb" aria-hidden="true">◎<span class="ga-metas-lock" data-ga-metas-lock>🔒</span></span>
+            <span class="v3-marker-stem"></span><span class="v3-marker-ring"></span>
+          </a>
+
           <!-- Awards: acceso orbital independiente del planeta de temporada, espejo de Plus. -->
           <a href="awards-2026.html" class="ga-awards-pin" id="gaAwardsPin" hidden aria-label="GEO ARMY Awards 2026">
             <span class="v3-marker-label ga-awards-pin__label">Awards 2026</span>
@@ -561,6 +568,11 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 4-2 6-5 6s-5-2-5-6V3Zm0 2H3v2c0 3 2 4 5 4m9-6h4v2c0 3-2 4-5 4M12 14v5m-5 2h10m-8-2h6"/></svg>
                 <span class="ga-ny-pin-label">AWARDS 2026</span>
               </a>
+              <a id="gaMetasSeasonPin" href="metas.html" class="ga-ny-pin ga-ny-pin-goals" aria-label="Metas · Próximamente">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="3"/><path d="m12 12 8-8m-4 0h4v4"/></svg>
+                <span class="ga-ny-pin-label">METAS</span><span class="ga-metas-lock" data-ga-metas-lock aria-hidden="true">🔒</span>
+              </a>
+
               
             </div>
             <p id="gaNyClockLabel">Cuenta regresiva · medianoche de Nueva York</p>
@@ -836,6 +848,7 @@
   <script defer src="js/ano-nuevo-2027-home.js?v=20261222"></script>
   <script defer src="js/ano-nuevo-2027-fx.js?v=20261222"></script>
   <script defer src="js/ano-nuevo-2027-world.js?v=20261222"></script>
+  <script defer src="js/metas-pins.js?v=20261223-1"></script>
 
   <script defer src="js/fortnite-owner-preview.js?v=20261206-public1"></script>
   <script src="js/index-racha.js?v=1"></script>
