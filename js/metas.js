@@ -1,4 +1,4 @@
-/* GEO ARMY · Metas. Private account-owned data only. */
+/* GEO ARMY · Metas. Personal records private; wall projection exposes explicitly shared titles only. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -7,8 +7,8 @@
   const KIND = {milestone:'Avances y notas',metric:'Medida numérica',weight:'Registro de peso'};
   const number = new Intl.NumberFormat('es', {maximumFractionDigits:4});
   const dateFormat = new Intl.DateTimeFormat('es',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-  const goalTable='ga_metas_goals', entryTable='ga_metas_entries';
-  let sb, uid=null, generation=0, ready=false, busy=false, goals=[], entries=[], selected=null, editGoal=null, editEntry=null, pendingGoalId=null, pendingEntryId=null, confirmAction=null;
+  const goalTable='ga_metas_goals', entryTable='ga_metas_entries', wallTable='ga_metas_wall';
+  let sb, uid=null, generation=0, ready=false, busy=false, goals=[], entries=[], selected=null, editGoal=null, editEntry=null, pendingGoalId=null, pendingEntryId=null, confirmAction=null, currentView="wall",wallOffset=0,wallToken=0,wallLoading=false;
   const el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
   const button=(txt,cls,fn)=>{const x=el('button',cls,txt);x.type='button';x.addEventListener('click',fn);return x;};
   const format=n=>number.format(Number(n));
@@ -18,6 +18,7 @@
   const goalEntries=id=>entries.filter(e=>e.goal_id===id).sort((a,b)=>a.recorded_on.localeCompare(b.recorded_on)||a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
   const sessionCurrent=(token,id)=>token===generation && uid===id && ready;
   function clearSensitive(){
+    ++wallToken;wallOffset=0;wallLoading=false;currentView='wall';$('wall-list').replaceChildren();$('wall-count').textContent='';$('wall-status').textContent='Consultando metas…';$('wall-status').hidden=false;for(const id of ['wall-more','wall-retry','wall-create'])$(id).hidden=true;$('detail-share').textContent='';
     ready=false;goals=[];entries=[];selected=null;editGoal=null;editEntry=null;pendingGoalId=null;pendingEntryId=null;confirmAction=null;
     $('goals-list').replaceChildren();$('history-list').replaceChildren();$('detail-stats').replaceChildren();$('chart').replaceChildren();$('detail-title').textContent='';$('detail-description').textContent='';$('detail-category').textContent='';$('detail-status').textContent='';$('chart-label').textContent='';$('history-count').textContent='';$('chart-empty').textContent='';$('chart').setAttribute('aria-label','Gráfica de mediciones');for(const id of ['active-count','complete-count','paused-count','entry-count'])$(id).textContent='0';$('goal-form').reset();$('entry-form').reset();$('confirm-message').textContent='';$('notice').hidden=true;$('notice').textContent='';$('form-error').hidden=true;$('form-error').textContent='';
     for(const d of ['goal-dialog','confirm-dialog'])if($(d).open)$(d).close();$('workspace').hidden=true;
@@ -26,7 +27,7 @@
     $('workspace').hidden=true;$('gate').hidden=false;$('gate-title').textContent=title;$('gate-message').textContent=message;$('login').hidden=!login;$('retry').hidden=!retry;
   }
   function notice(message,error=false){$('notice').hidden=!message;$('notice').textContent=message||'';$('notice').classList.toggle('error',error);}
-  function setBusy(value){busy=value;for(const id of ['new-goal','start-goal','edit-goal','delete-goal','pause-goal','complete-goal','entry-submit','save-goal','confirm-delete'])$(id).disabled=value;}
+  function setBusy(value){busy=value;for(const id of ['new-goal','start-goal','wall-create','edit-goal','delete-goal','pause-goal','complete-goal','entry-submit','save-goal','confirm-delete'])$(id).disabled=value;}
   async function fetchAll(table){const all=[],size=200;for(let start=0;;start+=size){const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:true}).order('id',{ascending:true}).range(start,start+size-1);if(error)throw error;all.push(...data);if(data.length<size)break;}return all;}
   async function verifySession(){const {data,error}=await sb.auth.getSession();if(error)throw error;return data?.session||null;}
   async function sync(){
@@ -44,8 +45,30 @@
       if(current?.user?.id!==id){clearSensitive();uid=null;void sync();return;}
       goals=g;entries=e;ready=true;uid=id;
       if(!goals.some(x=>x.id===selected))selected=goals[0]?.id||null;
-      $('gate').hidden=true;$('workspace').hidden=false;render();
+      $('gate').hidden=true;$('workspace').hidden=false;render();paintView();if(currentView==='wall')void loadWall(true);
     }catch(_){if(t!==generation)return;clearSensitive();showGate('No se pudo conectar','No mostramos datos hasta que se confirme el acceso. Intenta nuevamente.',{retry:true});}
+  }
+  function paintView(){
+    const wall=currentView==='wall';$('wall-view').hidden=!wall;$('personal-view').hidden=wall;
+    $('wall-tab').setAttribute('aria-pressed',String(wall));$('personal-tab').setAttribute('aria-pressed',String(!wall));
+  }
+  function switchView(view){if(!ready||view===currentView)return;currentView=view;paintView();if(view==='wall')void loadWall(true);else{++wallToken;wallLoading=false;}}
+  async function loadWall(reset=false){
+    if(!ready||currentView!=='wall'||(wallLoading&&!reset))return;
+    const request=++wallToken,sessionGeneration=generation,account=uid;
+    if(reset){wallOffset=0;$('wall-list').replaceChildren();$('wall-count').textContent='';}
+    wallLoading=true;$('wall-status').hidden=false;$('wall-status').textContent='Consultando metas…';$('wall-more').hidden=true;$('wall-retry').hidden=true;$('wall-create').hidden=true;
+    const still=()=>request===wallToken&&sessionCurrent(sessionGeneration,account)&&currentView==='wall';
+    try{
+      const batch=48;
+      const {data,error}=await sb.from(wallTable).select('member_login,public_title').order('member_login',{ascending:true}).order('public_title',{ascending:true}).range(wallOffset,wallOffset+batch-1);
+      if(!still())return;if(error||!Array.isArray(data))throw Error('wall');
+      for(const row of data){const card=el('article','wall-card');const mark=el('span','wall-initial',String(row.member_login||'').slice(0,1).toUpperCase());mark.setAttribute('aria-hidden','true');const body=el('div','wall-copy');body.append(el('p','wall-member','@'+row.member_login),el('h3','wall-goal',row.public_title));card.append(mark,body);$('wall-list').append(card);}
+      wallOffset+=data.length;$('wall-count').textContent=wallOffset?wallOffset+' meta'+(wallOffset===1?'':'s')+' visible'+(wallOffset===1?'':'s'):'';
+      $('wall-more').hidden=data.length<batch;$('wall-status').hidden=wallOffset!==0;
+      if(wallOffset===0){$('wall-status').textContent=goals.some(g=>!g.community_visible)?'Aún no hay metas compartidas. Puedes publicar una nueva o editar una anterior desde Mis metas para compartir su título.':'Aún no hay metas compartidas. Publica tu objetivo para comenzar el muro.';$('wall-create').hidden=false;}
+    }catch(_){if(!still())return;$('wall-status').hidden=false;$('wall-status').textContent='No pudimos cargar el muro. Tus registros privados no se han modificado.';$('wall-retry').hidden=false;}
+    finally{if(still())wallLoading=false;}
   }
   function resetEntry(){editEntry=null;pendingEntryId=crypto.randomUUID();$('entry-form').reset();$('entry-date').value=today();$('entry-date').max=today();$('entry-heading').textContent='Registrar avance';$('entry-submit').textContent='Guardar registro';$('cancel-entry-edit').hidden=true;}
   function choose(id){selected=id;resetEntry();render();if(window.matchMedia?.('(max-width: 780px)').matches){$('detail-title').focus({preventScroll:true});$('detail').scrollIntoView?.({block:'start',behavior:'auto'});}}
@@ -55,7 +78,7 @@
     $('goals-list').replaceChildren();$('goals-empty').hidden=shown.length!==0;
     for(const g of shown){const list=goalEntries(g.id),item=button('', 'goal-item'+(g.id===selected?' selected':''),()=>choose(g.id));item.setAttribute('aria-pressed',String(g.id===selected));item.setAttribute('data-category',g.category);item.setAttribute('data-status',g.status);item.append(el('strong','',g.title),el('small','',`${CATS[g.category]} · ${STATES[g.status]}`));const last=list.at(-1);if(last&&g.kind!=='milestone')item.append(el('span','item-value',`${format(last.value)} ${g.unit}`));else item.append(el('span','item-value',`${list.length} registro${list.length===1?'':'s'}`));$('goals-list').append(item);}
     const g=activeGoal();$('detail-empty').hidden=!!g;$('detail').hidden=!g;if(!g)return;
-    $('detail-category').textContent=CATS[g.category]||'';$('detail-status').textContent=STATES[g.status]||'';$('detail-title').textContent=g.title;$('detail-description').textContent=g.description;$('detail-description').hidden=!g.description;
+    $('detail-category').textContent=CATS[g.category]||'';$('detail-status').textContent=STATES[g.status]||'';$('detail-title').textContent=g.title;$('detail-share').textContent=g.community_visible?'Título compartido':'Título privado';$('detail-description').textContent=g.description;$('detail-description').hidden=!g.description;
     $('pause-goal').textContent=g.status==='paused'?'Reanudar':'Pausar';$('pause-goal').hidden=g.status==='completed';$('complete-goal').textContent=g.status==='completed'?'Reabrir':'Completar';
     const list=goalEntries(g.id);renderStats(g,list);renderChart(g,list);renderHistory(g,list);
     const metric=g.kind!=='milestone';$('entry-value-label').hidden=!metric;$('entry-value').required=metric;$('entry-value').removeAttribute('min');if(g.kind==='weight')$('entry-value').min='0.0001';$('entry-unit').textContent=metric?`(${g.unit})`:'';$('entry-note').required=!metric;$('entry-note-label').firstChild.textContent=metric?'Nota (opcional)':'Describe tu avance';
@@ -82,15 +105,15 @@
   }
   function startEntryEdit(e){editEntry=e.id;$('entry-date').value=e.recorded_on;$('entry-value').value=e.value??'';$('entry-note').value=e.note||'';$('entry-heading').textContent='Editar registro';$('entry-submit').textContent='Guardar cambios';$('cancel-entry-edit').hidden=false;$('entry-date').focus();}
   function showGoalFields(){const k=$('goal-kind').value;$('metric-fields').hidden=k!=='metric';$('weight-fields').hidden=k!=='weight';$('metric-unit').required=k==='metric';$('weight-consent').required=k==='weight'&&!editGoal;}
-  function openGoal(g=null){if(!ready||busy)return;editGoal=g?.id||null;pendingGoalId=g?.id||crypto.randomUUID();const f=$('goal-form');f.reset();$('form-error').hidden=true;$('dialog-title').textContent=g?'Editar meta':'Nueva meta';$('goal-kind').disabled=!!g;$('metric-unit').disabled=!!g;$('weight-unit').disabled=!!g;$('weight-consent').disabled=!!g;
+  function openGoal(g=null){if(!ready||busy)return;editGoal=g?.id||null;pendingGoalId=g?.id||crypto.randomUUID();const f=$('goal-form');f.reset();$('goal-share').checked=!!g?.community_visible;$('goal-share').required=!g;$('goal-share-label').textContent=g?'Compartir el título y mi usuario de Twitch en el muro.':'Acepto publicar mi nombre de Twitch y el título en el muro.';$('form-error').hidden=true;$('dialog-title').textContent=g?'Editar meta':'Nueva meta';$('goal-kind').disabled=!!g;$('metric-unit').disabled=!!g;$('weight-unit').disabled=!!g;$('weight-consent').disabled=!!g;
     if(g){$('goal-title').value=g.title;$('goal-description').value=g.description;$('goal-category').value=g.category;$('goal-kind').value=g.kind;$('metric-unit').value=g.kind==='metric'?g.unit:'';$('metric-target').value=g.target_value??'';$('weight-unit').value=g.kind==='weight'?g.unit:'lb';$('weight-consent').checked=!!g.weight_consent;}
     showGoalFields();$('goal-dialog').showModal();$('goal-title').focus();}
   function formError(message){$('form-error').hidden=false;$('form-error').textContent=message;}
   async function runMutation(fn,{success='Guardado.',onDone=null,onError=null}={}){if(!ready||busy)return false;const t=generation,id=uid;setBusy(true);notice('');try{const session=await verifySession();if(!sessionCurrent(t,id)||session?.user?.id!==id)throw Error('session');const check=await sb.rpc('ga_metas_access_v1');if(!sessionCurrent(t,id)||check.error||check.data!==true)throw Error('gate');const {data,error}=await fn();if(error)throw error;if(!sessionCurrent(t,id))return false;if(onDone)onDone(data);await sync();if(ready&&uid===id)notice(success);return true;}catch(_){if(sessionCurrent(t,id)){if(onError)onError('No se pudo guardar. Comprueba la conexión y actualiza antes de volver a intentar.');else notice('No se pudo completar la operación. Actualiza y verifica tu información.',true);}else void sync();return false;}finally{setBusy(false);}}
-  $('goal-form').addEventListener('submit',e=>{e.preventDefault();if(!ready||busy)return;const title=$('goal-title').value.trim(),desc=$('goal-description').value.trim(),category=$('goal-category').value,kind=$('goal-kind').value;if(!title){formError('Escribe un nombre para tu meta.');return;}const target=$('metric-target').value.trim()===''?null:Number($('metric-target').value);if(kind==='metric'&&target!==null&&(!Number.isFinite(target)||Math.abs(target)>1e12)){formError('El objetivo numérico no es válido.');return;}
-    if(editGoal){const id=editGoal;const payload={title,description:desc,category,target_value:kind==='metric'?target:null};void runMutation(()=>sb.from(goalTable).update(payload).eq('id',id).select('id').single(),{onDone:()=>{$('goal-dialog').close();},onError:formError,success:'Meta actualizada.'});return;}
+  $('goal-form').addEventListener('submit',e=>{e.preventDefault();if(!ready||busy)return;const shared=$('goal-share').checked;const title=$('goal-title').value.trim(),desc=$('goal-description').value.trim(),category=$('goal-category').value,kind=$('goal-kind').value;if(!title){formError('Escribe un nombre para tu meta.');return;}if(!editGoal&&!shared){formError('Confirma que deseas compartir el título y tu usuario en el muro.');return;}const target=$('metric-target').value.trim()===''?null:Number($('metric-target').value);if(kind==='metric'&&target!==null&&(!Number.isFinite(target)||Math.abs(target)>1e12)){formError('El objetivo numérico no es válido.');return;}
+    if(editGoal){const id=editGoal;const payload={title,description:desc,category,community_visible:shared,target_value:kind==='metric'?target:null};void runMutation(()=>sb.from(goalTable).update(payload).eq('id',id).select('id').single(),{onDone:()=>{$('goal-dialog').close();},onError:formError,success:'Meta actualizada.'});return;}
     let unit=null,consent=false;if(kind==='metric'){unit=$('metric-unit').value.trim();if(!unit){formError('Indica una unidad de medida.');return;}}if(kind==='weight'){unit=$('weight-unit').value;consent=$('weight-consent').checked;if(!consent){formError('Confirma que eres adulto y deseas guardar tus mediciones.');return;}}
-    const id=pendingGoalId,payload={id,title,description:desc,category,kind,unit,target_value:kind==='metric'?target:null,weight_consent:consent,status:'active'};
+    const id=pendingGoalId,payload={id,title,description:desc,category,community_visible:shared,kind,unit,target_value:kind==='metric'?target:null,weight_consent:consent,status:'active'};
     void runMutation(()=>sb.from(goalTable).insert(payload).select('id').single(),{onDone:()=>{selected=id;$('filter').value='all';resetEntry();$('goal-dialog').close();},onError:formError,success:'Meta creada.'});
   });
   $('entry-form').addEventListener('submit',e=>{e.preventDefault();const g=activeGoal();if(!ready||busy||!g)return;const recorded_on=$('entry-date').value,note=$('entry-note').value.trim(),value=g.kind==='milestone'?null:$('entry-value').valueAsNumber;if(!recorded_on||recorded_on>today()){notice('Elige una fecha válida que no sea futura.',true);return;}if(g.kind==='milestone'&&!note){notice('Describe el avance que deseas guardar.',true);return;}if(g.kind!=='milestone'&&(!Number.isFinite(value)||Math.abs(value)>1e12||(g.kind==='weight'&&value<=0))){notice('Introduce una medición válida.',true);return;}
@@ -101,7 +124,7 @@
   function removeEntry(id){void runMutation(()=>sb.from(entryTable).delete().eq('id',id).select('id').single(),{onDone:()=>{if(editEntry===id)resetEntry();},success:'Registro eliminado.'});}
   $('confirm-delete').addEventListener('click',()=>{const action=confirmAction;confirmAction=null;$('confirm-dialog').close();if(action)action();});$('cancel-delete').addEventListener('click',()=>{confirmAction=null;$('confirm-dialog').close();});
   $('delete-goal').addEventListener('click',()=>{const g=activeGoal();if(g)confirmDelete('Eliminar meta','Se eliminará la meta y todos sus registros. Esta acción no se puede deshacer.',()=>{void runMutation(()=>sb.from(goalTable).delete().eq('id',g.id).select('id').single(),{onDone:()=>{selected=null;resetEntry();},success:'Meta e historial eliminados.'});});});
-  $('new-goal').addEventListener('click',()=>openGoal());$('start-goal').addEventListener('click',()=>openGoal());for(const starter of document.querySelectorAll('[data-starter-category]'))starter.addEventListener('click',()=>{if(!ready||busy)return;openGoal();const category=starter.getAttribute('data-starter-category');if(Object.hasOwn(CATS,category))$('goal-category').value=category;});$('edit-goal').addEventListener('click',()=>{const g=activeGoal();if(g)openGoal(g);});$('close-dialog').addEventListener('click',()=>$('goal-dialog').close());$('cancel-goal').addEventListener('click',()=>$('goal-dialog').close());$('goal-kind').addEventListener('change',showGoalFields);$('filter').addEventListener('change',render);$('cancel-entry-edit').addEventListener('click',resetEntry);
+  $('wall-tab').addEventListener('click',()=>switchView('wall'));$('personal-tab').addEventListener('click',()=>switchView('personal'));$('wall-more').addEventListener('click',()=>void loadWall(false));$('wall-retry').addEventListener('click',()=>void loadWall(true));$('wall-create').addEventListener('click',()=>openGoal());$('new-goal').addEventListener('click',()=>openGoal());$('start-goal').addEventListener('click',()=>openGoal());for(const starter of document.querySelectorAll('[data-starter-category]'))starter.addEventListener('click',()=>{if(!ready||busy)return;openGoal();const category=starter.getAttribute('data-starter-category');if(Object.hasOwn(CATS,category))$('goal-category').value=category;});$('edit-goal').addEventListener('click',()=>{const g=activeGoal();if(g)openGoal(g);});$('close-dialog').addEventListener('click',()=>$('goal-dialog').close());$('cancel-goal').addEventListener('click',()=>$('goal-dialog').close());$('goal-kind').addEventListener('change',showGoalFields);$('filter').addEventListener('change',render);$('cancel-entry-edit').addEventListener('click',resetEntry);
   $('pause-goal').addEventListener('click',()=>{const g=activeGoal();if(g)status(g.status==='paused'?'active':'paused');});$('complete-goal').addEventListener('click',()=>{const g=activeGoal();if(g)status(g.status==='completed'?'active':'completed');});
   $('retry').addEventListener('click',()=>void sync());$('login').addEventListener('click',async()=>{if(!sb)return;try{sessionStorage.setItem('geoarmy_return_to_v1',location.pathname);const base=window.GEOARMY_SITE_BASE||'/';const {error}=await sb.auth.signInWithOAuth({provider:'twitch',options:{redirectTo:location.origin+base+'auth/callback/',scopes:'user:read:email'}});if(error)throw error;}catch(_){showGate('No se pudo iniciar sesión','Vuelve a intentar.',{login:true});}});
   if(!window.supabase?.createClient||!window.GEOARMY_SUPABASE_URL||!window.GEOARMY_SUPABASE_ANON_KEY){showGate('No se pudo conectar','La configuración no está disponible. Vuelve a cargar la página.',{retry:true});return;}
