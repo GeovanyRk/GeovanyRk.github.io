@@ -9,6 +9,7 @@
   const dateFormat = new Intl.DateTimeFormat('es',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const goalTable='ga_metas_goals', entryTable='ga_metas_entries', wallTable='ga_metas_wall';
   let sb, uid=null, generation=0, ready=false, busy=false, goals=[], entries=[], selected=null, editGoal=null, editEntry=null, pendingGoalId=null, pendingEntryId=null, confirmAction=null, currentView="wall",wallOffset=0,wallToken=0,wallLoading=false;
+  const wallGroups=new Map();
   const el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
   const button=(txt,cls,fn)=>{const x=el('button',cls,txt);x.type='button';x.addEventListener('click',fn);return x;};
   const format=n=>number.format(Number(n));
@@ -18,7 +19,7 @@
   const goalEntries=id=>entries.filter(e=>e.goal_id===id).sort((a,b)=>a.recorded_on.localeCompare(b.recorded_on)||a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
   const sessionCurrent=(token,id)=>token===generation && uid===id && ready;
   function clearSensitive(){
-    ++wallToken;wallOffset=0;wallLoading=false;currentView='wall';$('wall-list').replaceChildren();$('wall-count').textContent='';$('wall-status').textContent='Consultando metas…';$('wall-status').hidden=false;for(const id of ['wall-more','wall-retry','wall-create'])$(id).hidden=true;$('detail-share').textContent='';
+    ++wallToken;wallOffset=0;wallGroups.clear();wallLoading=false;currentView='wall';$('wall-list').replaceChildren();$('wall-count').textContent='';$('wall-status').textContent='Consultando metas…';$('wall-status').hidden=false;for(const id of ['wall-more','wall-retry','wall-create'])$(id).hidden=true;$('detail-share').textContent='';
     ready=false;goals=[];entries=[];selected=null;editGoal=null;editEntry=null;pendingGoalId=null;pendingEntryId=null;confirmAction=null;
     $('goals-list').replaceChildren();$('history-list').replaceChildren();$('detail-stats').replaceChildren();$('chart').replaceChildren();$('detail-title').textContent='';$('detail-description').textContent='';$('detail-category').textContent='';$('detail-status').textContent='';$('chart-label').textContent='';$('history-count').textContent='';$('chart-empty').textContent='';$('chart').setAttribute('aria-label','Gráfica de mediciones');for(const id of ['active-count','complete-count','paused-count','entry-count'])$(id).textContent='0';$('goal-form').reset();$('entry-form').reset();$('confirm-message').textContent='';$('notice').hidden=true;$('notice').textContent='';$('form-error').hidden=true;$('form-error').textContent='';
     for(const d of ['goal-dialog','confirm-dialog'])if($(d).open)$(d).close();$('workspace').hidden=true;
@@ -56,15 +57,28 @@
   async function loadWall(reset=false){
     if(!ready||currentView!=='wall'||(wallLoading&&!reset))return;
     const request=++wallToken,sessionGeneration=generation,account=uid;
-    if(reset){wallOffset=0;$('wall-list').replaceChildren();$('wall-count').textContent='';}
+    if(reset){wallOffset=0;wallGroups.clear();$('wall-list').replaceChildren();$('wall-count').textContent='';}
     wallLoading=true;$('wall-status').hidden=false;$('wall-status').textContent='Consultando metas…';$('wall-more').hidden=true;$('wall-retry').hidden=true;$('wall-create').hidden=true;
     const still=()=>request===wallToken&&sessionCurrent(sessionGeneration,account)&&currentView==='wall';
     try{
-      const batch=48;
+      const batch=100;
       const {data,error}=await sb.from(wallTable).select('member_login,public_title').order('member_login',{ascending:true}).order('public_title',{ascending:true}).range(wallOffset,wallOffset+batch-1);
       if(!still())return;if(error||!Array.isArray(data))throw Error('wall');
-      for(const row of data){const card=el('article','wall-card');const mark=el('span','wall-initial',String(row.member_login||'').slice(0,1).toUpperCase());mark.setAttribute('aria-hidden','true');const body=el('div','wall-copy');body.append(el('p','wall-member','@'+row.member_login),el('h3','wall-goal',row.public_title));card.append(mark,body);$('wall-list').append(card);}
-      wallOffset+=data.length;$('wall-count').textContent=wallOffset?wallOffset+' meta'+(wallOffset===1?'':'s')+' visible'+(wallOffset===1?'':'s'):'';
+      for(const row of data){
+        const login=row.member_login;let group=wallGroups.get(login);
+        if(!group){
+          const card=el('article','wall-card');
+          const head=el('div','wall-member-head');
+          const mark=el('span','wall-initial',String(login||'').slice(0,1).toUpperCase());mark.setAttribute('aria-hidden','true');
+          const body=el('div','wall-copy'),count=el('p','wall-member-count'),list=el('ul','wall-goals');
+          body.append(el('h3','wall-member','@'+login),count);head.append(mark,body);card.append(head,list);
+          group={count,list,size:0};wallGroups.set(login,group);$('wall-list').append(card);
+        }
+        group.list.append(el('li','wall-goal',row.public_title));
+        group.size++;group.count.textContent=group.size+' meta'+(group.size===1?'':'s');
+      }
+      wallOffset+=data.length;const members=wallGroups.size;
+      $('wall-count').textContent=wallOffset?members+' miembro'+(members===1?'':'s')+' · '+wallOffset+' meta'+(wallOffset===1?'':'s')+' visible'+(wallOffset===1?'':'s'):'';
       $('wall-more').hidden=data.length<batch;$('wall-status').hidden=wallOffset!==0;
       if(wallOffset===0){$('wall-status').textContent=goals.some(g=>!g.community_visible)?'Aún no hay metas compartidas. Puedes publicar una nueva o editar una anterior desde Mis metas para compartir su título.':'Aún no hay metas compartidas. Publica tu objetivo para comenzar el muro.';$('wall-create').hidden=false;}
     }catch(_){if(!still())return;$('wall-status').hidden=false;$('wall-status').textContent='No pudimos cargar el muro. Tus registros privados no se han modificado.';$('wall-retry').hidden=false;}
