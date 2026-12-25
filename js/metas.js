@@ -39,7 +39,7 @@
       if(!id){showGate('Tus metas, contigo','Inicia sesión para acceder a tu espacio personal.',{login:true});return;}
       const {data:allowed,error}=await sb.rpc('ga_metas_access_v1');if(t!==generation)return;
       if(error)throw error;
-      if(allowed!==true){clearSensitive();uid=id;showGate('Metas · Próximamente','Estamos preparando este espacio. El acceso todavía no está habilitado para la comunidad.');return;}
+      if(allowed!==true){clearSensitive();uid=id;showGate('Metas · Acceso pendiente','La apertura es el 26 de diciembre a las 12:00 a. m. (hora del Este). Después, necesitas una cuenta de Twitch vinculada a GEO ARMY.',{retry:true});return;}
       // Data comes exclusively through the user JWT and RLS, never from fixtures.
       const [g,e]=await Promise.all([fetchAll(goalTable),fetchAll(entryTable)]);if(t!==generation)return;
       const current=await verifySession();if(t!==generation)return;
@@ -119,7 +119,7 @@
   }
   function startEntryEdit(e){editEntry=e.id;$('entry-date').value=e.recorded_on;$('entry-value').value=e.value??'';$('entry-note').value=e.note||'';$('entry-heading').textContent='Editar registro';$('entry-submit').textContent='Guardar cambios';$('cancel-entry-edit').hidden=false;$('entry-date').focus();}
   function showGoalFields(){const k=$('goal-kind').value;$('metric-fields').hidden=k!=='metric';$('weight-fields').hidden=k!=='weight';$('metric-unit').required=k==='metric';$('weight-consent').required=k==='weight'&&!editGoal;}
-  function openGoal(g=null){if(!ready||busy)return;editGoal=g?.id||null;pendingGoalId=g?.id||crypto.randomUUID();const f=$('goal-form');f.reset();$('goal-share').checked=!!g?.community_visible;$('goal-share').required=!g;$('goal-share-label').textContent=g?'Compartir el título y mi usuario de Twitch en el muro.':'Acepto publicar mi nombre de Twitch y el título en el muro.';$('form-error').hidden=true;$('dialog-title').textContent=g?'Editar meta':'Nueva meta';$('goal-kind').disabled=!!g;$('metric-unit').disabled=!!g;$('weight-unit').disabled=!!g;$('weight-consent').disabled=!!g;
+  function openGoal(g=null){if(!ready||busy)return;editGoal=g?.id||null;pendingGoalId=g?.id||crypto.randomUUID();const f=$('goal-form');f.reset();$('goal-share').checked=!!g?.community_visible;$('goal-share').required=!g;$('goal-share-label').textContent=g?'Compartir el título y mi usuario de Twitch con los miembros de GEO ARMY.':'Acepto mostrar mi nombre de Twitch y el título a los miembros de GEO ARMY.';$('form-error').hidden=true;$('dialog-title').textContent=g?'Editar meta':'Nueva meta';$('goal-kind').disabled=!!g;$('metric-unit').disabled=!!g;$('weight-unit').disabled=!!g;$('weight-consent').disabled=!!g;
     if(g){$('goal-title').value=g.title;$('goal-description').value=g.description;$('goal-category').value=g.category;$('goal-kind').value=g.kind;$('metric-unit').value=g.kind==='metric'?g.unit:'';$('metric-target').value=g.target_value??'';$('weight-unit').value=g.kind==='weight'?g.unit:'lb';$('weight-consent').checked=!!g.weight_consent;}
     showGoalFields();$('goal-dialog').showModal();$('goal-title').focus();}
   function formError(message){$('form-error').hidden=false;$('form-error').textContent=message;}
