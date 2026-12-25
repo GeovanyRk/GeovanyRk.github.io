@@ -6,7 +6,13 @@
   <link rel="stylesheet" href="css/metas-pin.css?v=20261223-1"/>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <link rel="preload" as="image" href="assets/navidad/planeta-santa-fase-01.webp" fetchpriority="high"/>
+  <script>
+    if (window.GeoArmySeason?.id === 'navidad-2026') {
+      const l = document.createElement('link');
+      l.rel = 'preload'; l.as = 'image'; l.href = 'assets/navidad/planeta-santa-fase-01.webp'; l.fetchPriority = 'high';
+      document.head.appendChild(l);
+    }
+  </script>
   <title>GeoArmy — Comunidad de Geovannyrk</title>
   <link rel="icon" type="image/png" href="logo.png?v=20261204"/>
   <link rel="apple-touch-icon" href="logo.png?v=20261204"/>
@@ -28,6 +34,7 @@
        compartido para poder reusarlo en mi-geoarmy.html y páginas nuevas -->
   <link rel="stylesheet" href="css/v3-theme.css"/>
   <link rel="stylesheet" href="css/mundo-03-portal.css?v=20261205"/>
+  <link rel="stylesheet" href="css/seasons/mundo-02-desconocido.css?v=20270101"/>
   <link rel="stylesheet" href="css/geoarmy-guide.css?v=3"/>
   <link rel="stylesheet" href="css/index-racha.css?v=1"/>
 
@@ -538,9 +545,10 @@
         </div>
         </div>
 
-        <!-- Mundo 02: Navidad activa. El HTML inicial ya contiene el taller;
-             el servidor conserva el control independiente de premios y actividades. -->
+        <!-- Mundo 02: archivo navideño solo en su ventana; Año Nuevo intacto;
+             después del corte, mundo desconocido sin acceso. -->
         <div class="v3-world-slide v3-world-slide-02">
+          <template id="gaChristmasWorldTemplate">
           <div class="world-02-coming-soon ga-santa-world is-unlocked" data-reveal
                id="wlOnePieceWorld" aria-label="Mundo 02 — El Taller de Santa">
             <span class="ga-santa-art" id="gaSantaArt">
@@ -558,6 +566,13 @@
               <span class="world-02-open-sub">Explora las seis actividades de Navidad</span>
             </div>
           </div>
+          </template>
+          <script>
+            if (window.GeoArmySeason?.id === 'navidad-2026') {
+              const template = document.getElementById('gaChristmasWorldTemplate');
+              template.before(template.content.cloneNode(true));
+            }
+          </script>
           <section id="gaNewYearLab" aria-label="Mundo 02 — Año Nuevo 2027" hidden>
             
             <h2 class="ga-ny-title">El comienzo de una nueva era</h2>
@@ -595,7 +610,19 @@
             
             <canvas id="gaNyFireworks" aria-hidden="true" hidden></canvas>
           </section>
-          <div id="gaWorld02Closed" class="v3-world-locked world-02-coming-soon" aria-label="Mundo 02 — Próximamente" hidden><img src="world-02-proximamente.png" alt="Mundo 02 — Próximamente" class="v3-world-planet-img world-02-teaser" loading="lazy"/><a class="ga-ny-archive" href="navidad-regalo.html">Consultar mi regalo de Navidad</a></div>
+          <section id="gaWorld02Closed" class="ga-unknown-world" aria-label="Mundo 02 — Mundo desconocido, próximamente" hidden>
+            <div class="ga-unknown-art">
+              <img src="assets/mundo-02/mundo-desconocido-900.webp" alt="Planeta oscuro de roca fracturada, con resplandores violetas" width="900" height="900" loading="lazy" decoding="async"/>
+            </div>
+            <div class="ga-unknown-copy">
+              <p class="ga-unknown-eyebrow">MUNDO 02</p>
+              <h3>MUNDO DESCONOCIDO</h3>
+              <span class="ga-unknown-status">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                PRÓXIMAMENTE
+              </span>
+            </div>
+          </section>
         </div>
 
         <!-- Mundo 03 — Fortnite Infinite: portal de presentación, acceso pendiente de apertura. -->
