@@ -238,3 +238,16 @@ label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#415746;margin:0
 #wall-view:not([hidden])~.privacy{margin-left:0}
 @media(max-width:780px){.wall-view{padding:23px 20px}.wall-list{grid-template-columns:1fr}.wall-head{align-items:flex-start;flex-direction:column;gap:8px}.metas-tabs{margin-top:0;gap:22px}.wall-member{font-size:22px}}
 @media(max-width:490px){.wall-view{padding:20px 15px}.wall-card{padding:19px 0}.wall-member-head{gap:11px}.wall-goals{padding-left:51px}.wall-initial{width:40px;height:40px}.metas-tabs button{font-size:14px}.wall-head h2{font-size:30px}}
+
+/* Private controls for the signed-in member; the public title list stays read-only. */
+.wall-head-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
+.wall-head-actions #wall-manage{margin:0;min-height:36px;padding:7px 12px;font-size:13px}
+.wall-own{margin:16px 0 4px;padding:16px 18px;background:#eef2e8;border:1px solid #cbd5c8;border-radius:6px}
+.wall-own h3{font-family:var(--serif);font-size:21px;font-weight:400;margin:0 0 7px}
+.wall-own-list{list-style:none;margin:0;padding:0}
+.wall-own-row{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;padding:8px 0;border-top:1px solid #d3dbce;min-width:0}
+.wall-own-title{overflow-wrap:anywhere;min-width:0}
+.wall-own-actions{display:flex;flex-wrap:wrap;gap:4px;flex:none}
+.wall-own-actions button{min-height:36px;padding:6px 8px;font-size:13px}
+@media(max-width:780px){.wall-head-actions{align-items:flex-start}.wall-own-row{flex-wrap:wrap}.wall-own-actions{flex:0 1 auto}}
+@media(max-width:490px){.wall-own{padding:12px}.wall-own-actions{width:100%}.wall-own-actions button{min-height:44px}}
