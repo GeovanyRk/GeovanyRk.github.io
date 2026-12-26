@@ -108,3 +108,64 @@ release.addEventListener('click',async()=>{if(busy||!state||state.status!=='owne
 client.auth.onAuthStateChange((event,s)=>{if(!s||event==='SIGNED_OUT'){hide();return}if(uid&&uid!==s.user.id)hide();if(event!=='TOKEN_REFRESHED')setTimeout(load,0)});
 load();
 })();
+
+/* Límites de solicitudes de billetera — OWNER, sin editar premios ni saldos. */
+(() => {
+'use strict';
+const client=window.GeoArmyAccount?.client, host=document.querySelector('[data-ga-owner-root]');
+if(!client||!host||host.querySelector('[data-ga-redemption-limits]'))return;
+const root=document.createElement('section');
+root.hidden=true;root.setAttribute('data-ga-redemption-limits','');
+root.innerHTML='<hr><h3>Límites de solicitudes de recompensas</h3><p>Los límites cuentan solicitudes pendientes y aprobadas por moneda. Cambiar un límite no cancela solicitudes existentes.</p><div data-limit-rows></div><button type="button" data-limit-refresh>Actualizar disponibilidad</button><p data-limit-msg role="status" aria-live="polite"></p>';
+(host.querySelector('[data-ga-owner]')||host).append(root);
+const rows=root.querySelector('[data-limit-rows]'), msg=root.querySelector('[data-limit-msg]'), refresh=root.querySelector('[data-limit-refresh]');
+let generation=0, uid=null, busy=false, loaded=false;
+function hide(){generation++;uid=null;busy=false;loaded=false;root.hidden=true;rows.replaceChildren();msg.textContent='';refresh.disabled=false;}
+function current(g,u){return g===generation&&u===uid&&!!u;}
+function valid(r){return r && ['VBUCKS','OWCOINS'].includes(r.currency_code)&&['member_open','global_open','member_limit','global_limit'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)&&r.member_limit>=1&&r.global_limit>=r.member_limit;}
+function render(data){
+  if(!Array.isArray(data)||data.length!==2||!data.every(valid)||new Set(data.map(r=>r.currency_code)).size!==2)throw Error('invalid');
+  const frag=document.createDocumentFragment();
+  for(const r of data.slice().sort((a,b)=>a.currency_code==='VBUCKS'?-1:b.currency_code==='VBUCKS'?1:0)){
+    const panel=document.createElement('div');panel.style.cssText='border:1px solid #66583c;border-radius:10px;padding:12px;margin:10px 0';
+    const title=document.createElement('h4');title.textContent=(r.currency_code==='VBUCKS'?'Fortnite · V-Bucks':'Overwatch · OW Coins')+' — '+r.global_open+' / '+r.global_limit+' abiertas';panel.append(title);
+    const form=document.createElement('form');form.style.cssText='display:grid;gap:6px;';
+    const input=(label,value)=>{const l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.type='number';i.min='1';i.max='10000';i.step='1';i.required=true;i.value=String(value);l.append(i);form.append(l);return i;};
+    const member=input('Máximo por miembro',r.member_limit),global=input('Máximo de toda la comunidad',r.global_limit);
+    const save=document.createElement('button');save.type='submit';save.textContent='Guardar límites';form.append(save);
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();if(busy||!loaded||!uid||!form.reportValidity())return;
+      const m=Number(member.value),n=Number(global.value);
+      if(!Number.isInteger(m)||!Number.isInteger(n)||m<1||n<m||n>10000){msg.textContent='El máximo global debe ser igual o mayor al individual.';return;}
+      if(m===r.member_limit&&n===r.global_limit){msg.textContent='Sin cambios.';return;}
+      if(!confirm('¿Cambiar el límite de '+(r.currency_code==='VBUCKS'?'Fortnite':'Overwatch')+' a '+m+' por miembro y '+n+' global? Afectará a nuevas solicitudes de la comunidad.'))return;
+      const g=generation,u=uid;busy=true;loaded=false;refresh.disabled=true;rows.querySelectorAll('button,input').forEach(el=>el.disabled=true);msg.textContent='Guardando…';
+      try{
+        const session=await client.auth.getSession();if(!current(g,u)||session.data?.session?.user?.id!==u)throw Error('session');
+        const result=await client.rpc('owner_set_redemption_limits_v1',{p_currency_code:r.currency_code,p_member_limit:m,p_global_limit:n,p_expected_member_limit:r.member_limit,p_expected_global_limit:r.global_limit});
+        if(!current(g,u))return;if(result.error)throw result.error;render(result.data);loaded=true;msg.textContent='Límites actualizados.';
+      }catch(e){if(current(g,u)){msg.textContent='Cambio no confirmado. Actualiza la disponibilidad antes de repetir.';}}
+      finally{if(current(g,u)){busy=false;refresh.disabled=false;}}
+    });
+    panel.append(form);frag.append(panel);
+  }
+  rows.replaceChildren(frag);
+}
+async function load(){
+  if(busy)return;const g=++generation;loaded=false;refresh.disabled=true;
+  try{
+    const s=await client.auth.getSession(),u=s.data?.session?.user?.id;
+    if(g!==generation)return;if(s.error||!u){hide();return;}
+    const check=await client.rpc('ga_is_my_owner_v1');
+    if(g!==generation)return;if(check.error||check.data!==true){hide();return;}
+    uid=u;root.hidden=false;
+    const res=await client.rpc('get_my_redemption_capacity_v1');
+    if(!current(g,u))return;if(res.error)throw res.error;
+    render(res.data);loaded=true;msg.textContent='';
+  }catch{if(g===generation){rows.replaceChildren();msg.textContent='Disponibilidad no confirmada. Actualiza el panel.';}}
+  finally{if(g===generation)refresh.disabled=false;}
+}
+refresh.addEventListener('click',load);
+client.auth.onAuthStateChange((event,s)=>{if(!s||event==='SIGNED_OUT'){hide();return;}if(uid&&uid!==s.user.id)hide();if(event!=='TOKEN_REFRESHED')setTimeout(load,0);});
+load();
+})();

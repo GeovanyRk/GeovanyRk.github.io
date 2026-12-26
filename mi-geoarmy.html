@@ -143,6 +143,7 @@
     .mg-debt-badge { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border: 1px solid; vertical-align: middle; }
     .mg-debt-badge[data-kind="neg"] { color: #ff6b81; border-color: rgba(255, 107, 129, .6); background: rgba(255, 107, 129, .1); }
     .mg-debt-badge[data-kind="debt"] { color: #ffc247; border-color: rgba(255, 194, 71, .6); background: rgba(255, 194, 71, .1); }
+    .mg-redeem-btn:disabled { opacity:.55; cursor:not-allowed !important; }
     .mg-wallet-neg { box-shadow: inset 0 0 0 1px rgba(255, 107, 129, .45); }
     .mg-debt-rows { margin: 10px 0 0; display: grid; gap: 4px; }
     .mg-debt-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #aeb9d4; }
@@ -837,6 +838,41 @@
     // TWITCH_SUB queda con su lectura de siempre (wallet_balances) y GCOIN no se toca (tarjeta G-Coins de arriba, tienda-server).
     var DEBT_CURRENCIES = ['VBUCKS', 'OWCOINS', 'PAYPAL_USD'];
     var walletSeq = 0;
+    var redemptionCapacityUid = null, redemptionCapacitySeq = 0;
+    function capacityNote(cur) {
+      return (cur.code === 'VBUCKS' || cur.code === 'OWCOINS')
+        ? '<div class="mg-debt-note mg-capacity-note" role="status">Comprobando disponibilidad de solicitudes…</div>' : '';
+    }
+    function renderRedemptionCapacity(grid, data) {
+      ['VBUCKS','OWCOINS'].forEach(function (code) {
+        var card = grid.querySelector('[data-currency="' + code + '"]');
+        if (!card) return;
+        var note = card.querySelector('.mg-capacity-note'), btn = card.querySelector('.mg-redeem-btn');
+        if (!note) return;
+        var row = Array.isArray(data) ? data.find(function (r) { return r && r.currency_code === code; }) : null;
+        if (!row || !['member_open','member_limit','global_open','global_limit'].every(function(k) { return Number.isSafeInteger(row[k]) && row[k] >= 0; })
+            || row.member_limit < 1 || row.global_limit < row.member_limit || typeof row.available !== 'boolean') {
+          note.textContent = 'No se pudo confirmar la disponibilidad. Reintenta en unos segundos.';
+          if (btn) { btn.disabled = true; btn.textContent = 'Disponibilidad no confirmada'; }
+          return;
+        }
+        var mineFull = row.member_open >= row.member_limit, globalFull = row.global_open >= row.global_limit;
+        var can = row.available === true && !mineFull && !globalFull;
+        note.textContent = 'Tus solicitudes: ' + row.member_open + ' / ' + row.member_limit + ' · Comunidad: ' + row.global_open + ' / ' + row.global_limit +
+          (mineFull ? ' · Alcanzaste tu límite. Espera una entrega.' : globalFull ? ' · Solicitudes temporalmente pausadas hasta que haya cupos.' : '');
+        if (btn) { btn.disabled = !can; btn.textContent = can ? 'Solicitar recompensa' : mineFull ? 'Límite personal alcanzado' : 'Solicitudes pausadas'; }
+      });
+    }
+    async function refreshRedemptionCapacity(sb, userId, grid) {
+      if (!userId || redemptionCapacityUid !== userId || !grid) return;
+      var seq = ++redemptionCapacitySeq, walletGeneration = walletSeq, data = null;
+      try {
+        var r = await sb.rpc('get_my_redemption_capacity_v1');
+        if (!r.error) data = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+      } catch (e) { /* No se inventa disponibilidad. */ }
+      if (seq !== redemptionCapacitySeq || walletGeneration !== walletSeq || redemptionCapacityUid !== userId || grid !== document.getElementById('mgWalletGrid')) return;
+      renderRedemptionCapacity(grid, data);
+    }
 
     function numOrNull(v) {
       if (typeof v === 'string' && v.trim() !== '') v = Number(v);
@@ -905,8 +941,9 @@
           '<div class="v3-now-sub">' + esc(v.sub) + '</div>' +
           rowsHtml +
           (v.note ? '<div class="mg-debt-note">' + esc(v.note) + '</div>' : '') +
+          capacityNote(cur) +
           (v.canRedeem
-            ? '<button type="button" class="v3-now-btn mg-redeem-btn" data-currency="' + cur.code + '" data-disponible="' + v.disponible + '" style="border:none; cursor:pointer; font-family:\'Orbitron\',sans-serif;">Solicitar recompensa</button>'
+            ? '<button type="button" ' + ((cur.code === 'VBUCKS' || cur.code === 'OWCOINS') ? 'disabled ' : '') + 'class="v3-now-btn mg-redeem-btn" data-currency="' + cur.code + '" data-disponible="' + v.disponible + '" style="border:none; cursor:pointer; font-family:\'Orbitron\',sans-serif;">Solicitar recompensa</button>'
             : '')
         + '</div>'
       );
@@ -938,6 +975,7 @@
       var grid = document.getElementById('mgWalletGrid');
       if (!grid) return;
       var seq = ++walletSeq;
+      redemptionCapacityUid = userId;
       var res = await sb.from('wallet_balances').select('currency_code, balance, reserved').eq('profile_id', userId);
       if (seq !== walletSeq) return;
       if (res.error) {
@@ -1006,6 +1044,7 @@
       Array.prototype.forEach.call(grid.querySelectorAll('.mg-wallet-retry'), function (btn) {
         btn.addEventListener('click', function () { btn.disabled = true; loadWallets(sb, userId); });
       });
+      await refreshRedemptionCapacity(sb, userId, grid);
     }
 
     // Validación pura del monto de V-Bucks (VBUCKS acumula saldo -- a
@@ -1254,6 +1293,9 @@
           await loadMyRequests(sb, userId);
         } catch (err) {
           console.warn('[mi-geoarmy] error solicitando recompensa', err);
+          if (err && /^redemption_(member|global)_limit$/.test(String(err.details || ''))) {
+            refreshRedemptionCapacity(sb, userId, document.getElementById('mgWalletGrid'));
+          }
           errEl.textContent = (err && err.message) ? err.message : 'No se pudo enviar la solicitud. Intenta de nuevo.';
           submitBtn.disabled = false;
           submitBtn.textContent = submitLabelBase;
@@ -1771,7 +1813,21 @@
         }
       });
 
+      // Refrescar únicamente disponibilidad; la RPC de canje mantiene la autoridad.
+      function refreshCapacityVisible() {
+        var u = redemptionCapacityUid, dash = document.getElementById('mgDashboard');
+        if (!u || document.hidden || !dash || dash.hidden) return;
+        sb.auth.getSession().then(function (r) {
+          if (r.data && r.data.session && r.data.session.user.id === u && redemptionCapacityUid === u)
+            refreshRedemptionCapacity(sb, u, document.getElementById('mgWalletGrid'));
+        }).catch(function () {});
+      }
+      setInterval(refreshCapacityVisible, 30000);
+      document.addEventListener('visibilitychange', refreshCapacityVisible);
+      window.addEventListener('focus', refreshCapacityVisible);
       sb.auth.onAuthStateChange(function (event, authSession) {
+        var nextUid = authSession && authSession.user ? authSession.user.id : null;
+        if (nextUid !== redemptionCapacityUid) { redemptionCapacityUid = null; redemptionCapacitySeq++; }
         // Fase 1A: con el uid que trae el propio evento (sin consultar nada), un cierre de sesión o cambio de
         // cuenta oculta y limpia de inmediato los datos privados; TOKEN_REFRESHED del mismo usuario no recarga.
         if (window.MgTabs && window.MgTabs.authEvent(event, authSession && authSession.user ? authSession.user.id : null) === 'skip') return;
@@ -1799,6 +1855,6 @@
     window.GEOARMY_OWNER_WALLET_RECOVERY_ENABLED = true;
     window.GEOARMY_OWNER_VPS_ENABLED = true;
   </script>
-  <script src="js/geoarmy-owner-control.js?v=20261214-prizes"></script>
+  <script src="js/geoarmy-owner-control.js?v=20261226-redemption-limits"></script>
 </body>
 </html>
