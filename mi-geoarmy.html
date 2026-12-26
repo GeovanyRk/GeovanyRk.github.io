@@ -841,7 +841,8 @@
     var redemptionCapacityUid = null, redemptionCapacitySeq = 0;
     function capacityNote(cur) {
       return (cur.code === 'VBUCKS' || cur.code === 'OWCOINS')
-        ? '<div class="mg-debt-note mg-capacity-note" role="status">Comprobando disponibilidad de solicitudes…</div>' : '';
+        ? '<div class="mg-debt-note mg-capacity-note" role="status">Comprobando disponibilidad de solicitudes…</div>' +
+          '<button type="button" class="mg-capacity-refresh" style="align-self:flex-start;background:none;border:0;color:inherit;text-decoration:underline;font-size:12px;cursor:pointer;padding:4px 0;">Actualizar disponibilidad</button>' : '';
     }
     function renderRedemptionCapacity(grid, data) {
       ['VBUCKS','OWCOINS'].forEach(function (code) {
@@ -1043,6 +1044,9 @@
       });
       Array.prototype.forEach.call(grid.querySelectorAll('.mg-wallet-retry'), function (btn) {
         btn.addEventListener('click', function () { btn.disabled = true; loadWallets(sb, userId); });
+      });
+      Array.prototype.forEach.call(grid.querySelectorAll('.mg-capacity-refresh'), function (btn) {
+        btn.addEventListener('click', function () { refreshRedemptionCapacity(sb, userId, grid); });
       });
       await refreshRedemptionCapacity(sb, userId, grid);
     }
@@ -1813,16 +1817,17 @@
         }
       });
 
-      // Refrescar únicamente disponibilidad; la RPC de canje mantiene la autoridad.
+      // Refrescar al volver a la página, sin sondeo periódico; la RPC de canje mantiene la autoridad.
+      var lastCapacityFocus = 0;
       function refreshCapacityVisible() {
         var u = redemptionCapacityUid, dash = document.getElementById('mgDashboard');
-        if (!u || document.hidden || !dash || dash.hidden) return;
+        if (!u || document.hidden || !dash || dash.hidden || Date.now() - lastCapacityFocus < 3000) return;
+        lastCapacityFocus = Date.now();
         sb.auth.getSession().then(function (r) {
           if (r.data && r.data.session && r.data.session.user.id === u && redemptionCapacityUid === u)
             refreshRedemptionCapacity(sb, u, document.getElementById('mgWalletGrid'));
         }).catch(function () {});
       }
-      setInterval(refreshCapacityVisible, 30000);
       document.addEventListener('visibilitychange', refreshCapacityVisible);
       window.addEventListener('focus', refreshCapacityVisible);
       sb.auth.onAuthStateChange(function (event, authSession) {
