@@ -8,7 +8,7 @@
   const number = new Intl.NumberFormat('es', {maximumFractionDigits:4});
   const dateFormat = new Intl.DateTimeFormat('es',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const goalTable='ga_metas_goals', entryTable='ga_metas_entries', wallTable='ga_metas_wall';
-  let sb, uid=null, generation=0, ready=false, busy=false, goals=[], entries=[], selected=null, editGoal=null, editEntry=null, pendingGoalId=null, pendingEntryId=null, confirmAction=null, currentView="wall",wallOffset=0,wallToken=0,wallLoading=false;
+  let sb, uid=null, generation=0, ready=false, busy=false, goals=[], entries=[], selected=null, editGoal=null, editEntry=null, pendingGoalId=null, pendingEntryId=null, confirmAction=null, currentView="wall",wallOffset=0,wallToken=0,wallLoading=false,wallManageOpen=false;
   const wallGroups=new Map();
   const el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
   const button=(txt,cls,fn)=>{const x=el('button',cls,txt);x.type='button';x.addEventListener('click',fn);return x;};
@@ -20,6 +20,7 @@
   const sessionCurrent=(token,id)=>token===generation && uid===id && ready;
   function clearSensitive(){
     ++wallToken;wallOffset=0;wallGroups.clear();wallLoading=false;currentView='wall';$('wall-list').replaceChildren();$('wall-count').textContent='';$('wall-status').textContent='Consultando metas…';$('wall-status').hidden=false;for(const id of ['wall-more','wall-retry','wall-create'])$(id).hidden=true;$('detail-share').textContent='';
+    wallManageOpen=false;$('wall-own').hidden=true;$('wall-own-list').replaceChildren();$('wall-manage').hidden=true;$('wall-manage').setAttribute('aria-expanded','false');
     ready=false;goals=[];entries=[];selected=null;editGoal=null;editEntry=null;pendingGoalId=null;pendingEntryId=null;confirmAction=null;
     $('goals-list').replaceChildren();$('history-list').replaceChildren();$('detail-stats').replaceChildren();$('chart').replaceChildren();$('detail-title').textContent='';$('detail-description').textContent='';$('detail-category').textContent='';$('detail-status').textContent='';$('chart-label').textContent='';$('history-count').textContent='';$('chart-empty').textContent='';$('chart').setAttribute('aria-label','Gráfica de mediciones');for(const id of ['active-count','complete-count','paused-count','entry-count'])$(id).textContent='0';$('goal-form').reset();$('entry-form').reset();$('confirm-message').textContent='';$('notice').hidden=true;$('notice').textContent='';$('form-error').hidden=true;$('form-error').textContent='';
     for(const d of ['goal-dialog','confirm-dialog'])if($(d).open)$(d).close();$('workspace').hidden=true;
@@ -28,7 +29,7 @@
     $('workspace').hidden=true;$('gate').hidden=false;$('gate-title').textContent=title;$('gate-message').textContent=message;$('login').hidden=!login;$('retry').hidden=!retry;
   }
   function notice(message,error=false){$('notice').hidden=!message;$('notice').textContent=message||'';$('notice').classList.toggle('error',error);}
-  function setBusy(value){busy=value;for(const id of ['new-goal','start-goal','wall-create','edit-goal','delete-goal','pause-goal','complete-goal','entry-submit','save-goal','confirm-delete'])$(id).disabled=value;}
+  function setBusy(value){busy=value;for(const id of ['new-goal','start-goal','wall-create','wall-manage','edit-goal','delete-goal','pause-goal','complete-goal','entry-submit','save-goal','confirm-delete'])$(id).disabled=value;for(const control of $('wall-own-list').querySelectorAll('button'))control.disabled=value;}
   async function fetchAll(table){const all=[],size=200;for(let start=0;;start+=size){const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:true}).order('id',{ascending:true}).range(start,start+size-1);if(error)throw error;all.push(...data);if(data.length<size)break;}return all;}
   async function verifySession(){const {data,error}=await sb.auth.getSession();if(error)throw error;return data?.session||null;}
   async function sync(){
@@ -46,7 +47,7 @@
       if(current?.user?.id!==id){clearSensitive();uid=null;void sync();return;}
       goals=g;entries=e;ready=true;uid=id;
       if(!goals.some(x=>x.id===selected))selected=goals[0]?.id||null;
-      $('gate').hidden=true;$('workspace').hidden=false;render();paintView();if(currentView==='wall')void loadWall(true);
+      $('gate').hidden=true;$('workspace').hidden=false;render();renderWallManagement();paintView();if(currentView==='wall')void loadWall(true);
     }catch(_){if(t!==generation)return;clearSensitive();showGate('No se pudo conectar','No mostramos datos hasta que se confirme el acceso. Intenta nuevamente.',{retry:true});}
   }
   function paintView(){
@@ -54,6 +55,30 @@
     $('wall-tab').setAttribute('aria-pressed',String(wall));$('personal-tab').setAttribute('aria-pressed',String(!wall));
   }
   function switchView(view){if(!ready||view===currentView)return;currentView=view;paintView();if(view==='wall')void loadWall(true);else{++wallToken;wallLoading=false;}}
+  // Use only IDs from the user's private, RLS-filtered goals. Never match public titles or logins to IDs.
+  const ownSharedGoals=()=>goals.filter(g=>g.profile_id===uid&&g.community_visible===true);
+  function currentSharedGoal(id,account){return ready&&uid===account?ownSharedGoals().find(g=>g.id===id):undefined;}
+  function renderWallManagement(){
+    const shared=ready?ownSharedGoals():[],account=uid;
+    $('wall-manage').hidden=!shared.length;
+    if(!shared.length)wallManageOpen=false;
+    $('wall-manage').setAttribute('aria-expanded',String(wallManageOpen));
+    $('wall-own').hidden=!wallManageOpen;
+    const host=$('wall-own-list');host.replaceChildren();
+    if(!wallManageOpen)return;
+    for(const g of shared){
+      const row=el('li','wall-own-row'),actions=el('div','wall-own-actions');
+      const withGoal=action=>()=>{if(busy)return;const own=currentSharedGoal(g.id,account);if(own)action(own);};
+      const controls=[
+        button('Editar','ghost',withGoal(openGoal)),
+        button('Quitar del muro','ghost',withGoal(own=>confirmDelete('Quitar del muro','El título dejará de aparecer en el muro. Tu meta y todos sus registros seguirán en Mis metas.',()=>{const latest=currentSharedGoal(own.id,account);if(latest)void runMutation(()=>sb.from(goalTable).update({community_visible:false}).eq('id',latest.id).eq('profile_id',account).select('id').single(),{success:'Título retirado del muro.'});},'Quitar del muro'))),
+        button('Eliminar','ghost danger',withGoal(confirmGoalRemoval))
+      ];
+      for(const control of controls){control.disabled=busy;control.setAttribute('aria-label',control.textContent+': '+g.title);actions.append(control);}
+      row.append(el('span','wall-own-title',g.title),actions);host.append(row);
+    }
+  }
+  $('wall-manage').addEventListener('click',()=>{if(!ready||busy)return;wallManageOpen=!wallManageOpen;renderWallManagement();});
   async function loadWall(reset=false){
     if(!ready||currentView!=='wall'||(wallLoading&&!reset))return;
     const request=++wallToken,sessionGeneration=generation,account=uid;
@@ -125,7 +150,7 @@
   function formError(message){$('form-error').hidden=false;$('form-error').textContent=message;}
   async function runMutation(fn,{success='Guardado.',onDone=null,onError=null}={}){if(!ready||busy)return false;const t=generation,id=uid;setBusy(true);notice('');try{const session=await verifySession();if(!sessionCurrent(t,id)||session?.user?.id!==id)throw Error('session');const check=await sb.rpc('ga_metas_access_v1');if(!sessionCurrent(t,id)||check.error||check.data!==true)throw Error('gate');const {data,error}=await fn();if(error)throw error;if(!sessionCurrent(t,id))return false;if(onDone)onDone(data);await sync();if(ready&&uid===id)notice(success);return true;}catch(_){if(sessionCurrent(t,id)){if(onError)onError('No se pudo guardar. Comprueba la conexión y actualiza antes de volver a intentar.');else notice('No se pudo completar la operación. Actualiza y verifica tu información.',true);}else void sync();return false;}finally{setBusy(false);}}
   $('goal-form').addEventListener('submit',e=>{e.preventDefault();if(!ready||busy)return;const shared=$('goal-share').checked;const title=$('goal-title').value.trim(),desc=$('goal-description').value.trim(),category=$('goal-category').value,kind=$('goal-kind').value;if(!title){formError('Escribe un nombre para tu meta.');return;}if(!editGoal&&!shared){formError('Confirma que deseas compartir el título y tu usuario en el muro.');return;}const target=$('metric-target').value.trim()===''?null:Number($('metric-target').value);if(kind==='metric'&&target!==null&&(!Number.isFinite(target)||Math.abs(target)>1e12)){formError('El objetivo numérico no es válido.');return;}
-    if(editGoal){const id=editGoal;const payload={title,description:desc,category,community_visible:shared,target_value:kind==='metric'?target:null};void runMutation(()=>sb.from(goalTable).update(payload).eq('id',id).select('id').single(),{onDone:()=>{$('goal-dialog').close();},onError:formError,success:'Meta actualizada.'});return;}
+    if(editGoal){const id=editGoal;const payload={title,description:desc,category,community_visible:shared,target_value:kind==='metric'?target:null};void runMutation(()=>sb.from(goalTable).update(payload).eq('id',id).eq('profile_id',uid).select('id').single(),{onDone:()=>{$('goal-dialog').close();},onError:formError,success:'Meta actualizada.'});return;}
     let unit=null,consent=false;if(kind==='metric'){unit=$('metric-unit').value.trim();if(!unit){formError('Indica una unidad de medida.');return;}}if(kind==='weight'){unit=$('weight-unit').value;consent=$('weight-consent').checked;if(!consent){formError('Confirma que eres adulto y deseas guardar tus mediciones.');return;}}
     const id=pendingGoalId,payload={id,title,description:desc,category,community_visible:shared,kind,unit,target_value:kind==='metric'?target:null,weight_consent:consent,status:'active'};
     void runMutation(()=>sb.from(goalTable).insert(payload).select('id').single(),{onDone:()=>{selected=id;$('filter').value='all';resetEntry();$('goal-dialog').close();},onError:formError,success:'Meta creada.'});
@@ -134,10 +159,18 @@
     const payload={recorded_on,value,note};const id=editEntry;if(id){void runMutation(()=>sb.from(entryTable).update(payload).eq('id',id).eq('goal_id',g.id).select('id').single(),{onDone:resetEntry,success:'Registro actualizado.'});}else{const entryId=pendingEntryId||(pendingEntryId=crypto.randomUUID());void runMutation(()=>sb.from(entryTable).insert({...payload,id:entryId,goal_id:g.id,kind:g.kind}).select('id').single(),{onDone:resetEntry,success:'Registro guardado.'});}
   });
   function status(value){const g=activeGoal();if(!g)return;void runMutation(()=>sb.from(goalTable).update({status:value}).eq('id',g.id).select('id').single(),{success:'Estado actualizado.'});}
-  function confirmDelete(title,message,action){if(!ready||busy)return;confirmAction=action;$('confirm-title').textContent=title;$('confirm-message').textContent=message;$('confirm-dialog').showModal();}
+  function confirmDelete(title,message,action,label='Eliminar definitivamente'){if(!ready||busy)return;confirmAction=action;$('confirm-title').textContent=title;$('confirm-message').textContent=message;$('confirm-delete').textContent=label;$('confirm-delete').className=label==='Eliminar definitivamente'?'danger-solid':'';$('confirm-dialog').showModal();}
   function removeEntry(id){void runMutation(()=>sb.from(entryTable).delete().eq('id',id).select('id').single(),{onDone:()=>{if(editEntry===id)resetEntry();},success:'Registro eliminado.'});}
   $('confirm-delete').addEventListener('click',()=>{const action=confirmAction;confirmAction=null;$('confirm-dialog').close();if(action)action();});$('cancel-delete').addEventListener('click',()=>{confirmAction=null;$('confirm-dialog').close();});
-  $('delete-goal').addEventListener('click',()=>{const g=activeGoal();if(g)confirmDelete('Eliminar meta','Se eliminará la meta y todos sus registros. Esta acción no se puede deshacer.',()=>{void runMutation(()=>sb.from(goalTable).delete().eq('id',g.id).select('id').single(),{onDone:()=>{selected=null;resetEntry();},success:'Meta e historial eliminados.'});});});
+  function confirmGoalRemoval(g){
+    const account=uid,id=g.id;
+    if(g.profile_id!==account)return;
+    confirmDelete('Eliminar meta','Se eliminará la meta «'+g.title+'» y todos sus registros. Esta acción no se puede deshacer.',()=>{
+      if(!ready||uid!==account||!goals.some(own=>own.id===id&&own.profile_id===account))return;
+      void runMutation(()=>sb.from(goalTable).delete().eq('id',id).eq('profile_id',account).select('id').single(),{onDone:()=>{if(selected===id){selected=null;resetEntry();}},success:'Meta e historial eliminados.'});
+    });
+  }
+  $('delete-goal').addEventListener('click',()=>{const g=activeGoal();if(g)confirmGoalRemoval(g);});
   $('wall-tab').addEventListener('click',()=>switchView('wall'));$('personal-tab').addEventListener('click',()=>switchView('personal'));$('wall-more').addEventListener('click',()=>void loadWall(false));$('wall-retry').addEventListener('click',()=>void loadWall(true));$('wall-create').addEventListener('click',()=>openGoal());$('new-goal').addEventListener('click',()=>openGoal());$('start-goal').addEventListener('click',()=>openGoal());for(const starter of document.querySelectorAll('[data-starter-category]'))starter.addEventListener('click',()=>{if(!ready||busy)return;openGoal();const category=starter.getAttribute('data-starter-category');if(Object.hasOwn(CATS,category))$('goal-category').value=category;});$('edit-goal').addEventListener('click',()=>{const g=activeGoal();if(g)openGoal(g);});$('close-dialog').addEventListener('click',()=>$('goal-dialog').close());$('cancel-goal').addEventListener('click',()=>$('goal-dialog').close());$('goal-kind').addEventListener('change',showGoalFields);$('filter').addEventListener('change',render);$('cancel-entry-edit').addEventListener('click',resetEntry);
   $('pause-goal').addEventListener('click',()=>{const g=activeGoal();if(g)status(g.status==='paused'?'active':'paused');});$('complete-goal').addEventListener('click',()=>{const g=activeGoal();if(g)status(g.status==='completed'?'active':'completed');});
   $('retry').addEventListener('click',()=>void sync());$('login').addEventListener('click',async()=>{if(!sb)return;try{sessionStorage.setItem('geoarmy_return_to_v1',location.pathname);const base=window.GEOARMY_SITE_BASE||'/';const {error}=await sb.auth.signInWithOAuth({provider:'twitch',options:{redirectTo:location.origin+base+'auth/callback/',scopes:'user:read:email'}});if(error)throw error;}catch(_){showGate('No se pudo iniciar sesión','Vuelve a intentar.',{login:true});}});
