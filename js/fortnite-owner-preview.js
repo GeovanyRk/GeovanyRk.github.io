@@ -11,16 +11,16 @@
   const root=document.getElementById('gafOwnerPreview');
   if(!portal&&!root)return;
   const view=root?root.dataset.view:'access';
-  const allowedViews=['index','mi-carrera','ranking','historial','espiritus'];
+  const allowedViews=['index','mi-carrera','espiritus'];
   if(root&&!allowedViews.includes(view))return;
   const message=root&&document.getElementById('gafOwnerMessage');
   const retry=root&&document.getElementById('gafOwnerRetry');
   let frame=null, generation=0, client;
   // El iframe mantiene origen opaco. Solo el padre usa la sesión existente.
   const TRACKER='https://geoarmy.duckdns.org/api/fortnite/v1';
-  const TRACKER_VIEWS=new Set(['mi-carrera','ranking','historial']);
+  const TRACKER_VIEWS=new Set(['mi-carrera']);
   const LIVE_VIEWS=new Set([...TRACKER_VIEWS,'espiritus']);
-  const ACTIONS=Object.freeze({profile:['GET','/profile','mi-carrera'],link:['POST','/link','mi-carrera'],unlink:['DELETE','/link','mi-carrera'],refresh:['POST','/refresh','mi-carrera'],leaderboard:['GET','/leaderboard','ranking'],history:['GET','/history','historial'],'verify-status':['GET','/verify','mi-carrera'],'verify-start':['POST','/verify','mi-carrera']});
+  const ACTIONS=Object.freeze({profile:['GET','/profile','mi-carrera'],link:['POST','/link','mi-carrera'],unlink:['DELETE','/link','mi-carrera'],refresh:['POST','/refresh','mi-carrera'],'verify-status':['GET','/verify','mi-carrera'],'verify-start':['POST','/verify','mi-carrera']});
   let frameChannel=null,frameUser=null,frameRole=null,frameToken=null,requests=new Set();
   let checkingVisibleAccess=false;
   const afterEpic=view==='mi-carrera'&&new URLSearchParams(location.search).get('epic-return')==='1';
@@ -48,8 +48,6 @@
   const link=x=>object(x.link)&&x.privacy===null&&((x.link.state==='none'&&x.link.epicName===null&&x.availability.identity==='unlinked')||(x.link.state==='unverified'&&typeof x.link.epicName==='string'&&x.link.epicName.trim().length>0&&['pending','resolved'].includes(x.availability.identity)));
   const history=x=>common(x)&&link(x)&&Array.isArray(x.seasons)&&x.seasons.length<=1&&x.seasons.every(s=>object(s)&&s.id==='infinite-s1'&&typeof s.label==='string'&&s.status==='current'&&s.completeness==='provisional'&&s.basis==='season'&&date(s.startedAt)&&date(s.recordedTo)&&s.recordedFrom===null&&Array.isArray(s.series)&&s.series.length===0&&['pending','available'].includes(s.availability)&&scope(s.scope)&&(s.scope===null||(x.availability.season==='available'&&s.availability==='available'&&x.link.state==='unverified')));
   if(!common(d))return false;
-  if(action==='leaderboard')return Array.isArray(d.players)&&d.players.length===0&&d.selfId===null&&Array.isArray(d.seasons)&&d.seasons.length===2&&d.seasons[0]?.id==='season'&&d.seasons[1]?.id==='lifetime'&&d.seasons.every(s=>typeof s.label==='string')&&d.rules?.kdMinMatches===25;
-  if(action==='history')return history(d);
   if(!['profile','link','refresh','unlink'].includes(action)||!link(d)||!object(d.scopes)||!has(d.scopes,'season')||!has(d.scopes,'lifetime')||!scope(d.scopes.season)||!scope(d.scopes.lifetime))return false;
   if(d.availability.season==='pending'&&(d.scopes.season!==null||d.battlePass!==null))return false;
   if(d.battlePass!==null&&(!object(d.battlePass)||!Number.isInteger(d.battlePass.level)||d.battlePass.level<0||d.battlePass.progress!==null))return false;
@@ -65,7 +63,6 @@
   function shouldRead(action,d){
   if(d.link?.state!=='unverified'||d.availability.provider==='unconfigured')return false;
   if(action==='profile')return !d.scopes.season&&!d.scopes.lifetime;
-  if(action==='history')return d.availability.season==='available'&&!d.seasons.some(s=>s.scope!==null);
   if(action==='link')return d.availability.identity==='resolved'&&!d.refresh.polled&&!d.scopes.season&&!d.scopes.lifetime;
   return false;
 }
@@ -100,7 +97,7 @@
     if(html.split(old).length!==2||/<script\b/i.test(html)||!html.includes('</body>'))throw Error('unexpected_preview');
     const cfg=view==='espiritus'?'<script nonce="'+channel+'">window.GAF_SPIRITS_FEATURES='+JSON.stringify(SPIRITS_FEATURES)+';window.GAF_SPIRITS_ODDS_OWNER='+JSON.stringify(frameRole==='owner')+';window.GAF_ASSET_BASE="https://geoarmy.tv/mundo-03/";window.GAF_SHARE_LOGO="https://geoarmy.tv/logo.png";<\/script>\n':'';
     return html.replace(old,"script-src 'nonce-"+channel+"'; form-action 'none'; base-uri 'none'")
-      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261208-odds1':view==='mi-carrera'?'20261205-epic2':'20261205-s1')+'"><\/script>\n</body>');
+      .replace('</body>',cfg+'<script nonce="'+channel+'" data-channel="'+channel+'" src="https://geoarmy.tv/js/fortnite-owner-ui-v1/'+view+'.js?v='+(view==='espiritus'?'20261208-odds1':view==='mi-carrera'?'20261227-infinite4':'20261205-s1')+'"><\/script>\n</body>');
   }
   async function trackerMessage(event){
     const d=event.data,port=event.ports&&event.ports[0];
@@ -189,7 +186,7 @@
         }else try{
           const fresh=await send('POST','/refresh');
           if(!validResponse('refresh',fresh)||fresh.link.epicName!==raw.link.epicName)throw Object.assign(Error('El Tracker devolvió una lectura no compatible.'),{known:true});
-          raw=d.action==='history'?fresh.history:fresh;
+          raw=fresh;
         }catch(e){
           if(e.status===401||e.status===403||e.message==='session_changed'||!active()||controller.signal.aborted||e.status===409||!e.known)throw e;
           if(e.code==='REFRESH_RATE_LIMITED')refreshDeferred=true;
@@ -363,6 +360,15 @@
       return html.slice(0,a+open.length)+json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+html.slice(b);
     }catch{return html;}
   }
+  // Retiro de secciones del Mundo 03. El HTML autorizado conserva la revisión de servidor.
+  function retireScenarioPins(html){
+    const retired=/<(a|button)\b[^>]*\bclass=(["'])[^"']*\bm3f-pin--(?:ranking|historial|colecciones)(?=[\s"'])[^"']*\2[^>]*>[\s\S]*?<\/\1>/gi;
+    const pinsCss='<style id="gaf-infinite-four-pins">'+
+      '@media not all and (min-aspect-ratio:7/5){.m3f-pins{min-height:330px}.m3f-pins .m3f-pin--carrera{--mx:27%;--my:23%}.m3f-pins .m3f-pin--espiritus{--mx:73%;--my:23%}.m3f-pins .m3f-pin--misiones{--mx:27%;--my:68%}.m3f-pins .m3f-pin--competencias{--mx:73%;--my:68%}}'+
+      '@media (min-aspect-ratio:7/5){.m3f-pins .m3f-pin--carrera{--x:31%;--y:37%}.m3f-pins .m3f-pin--espiritus{--x:69%;--y:37%}.m3f-pins .m3f-pin--misiones{--x:31%;--y:69%}.m3f-pins .m3f-pin--competencias{--x:69%;--y:69%}}'+
+      '</style>';
+    return html.replace(retired,'').replace('</head>',pinsCss+'</head>');
+  }
   async function refresh({keepFrame=false}={}){
     const previous=keepFrame?frame:null;
     let g=previous?generation:++generation;
@@ -397,6 +403,7 @@
         let pageHtml=await withServerCatalog(result.data.html);
         // Keep the existing mission pin locked for members. Only the server-authorized owner receives the link.
         if(view==='index'){
+          pageHtml=retireScenarioPins(pageHtml);
           pageHtml=pageHtml.replace(/<button\b[^>]*class="m3f-pin m3f-pin--misiones is-soon"[^>]*>[\s\S]*?<\/button>/,pin=>{
             let p=pin.replace('>Misiones<','>Desafíos<').replace('Misiones: próximamente','Desafíos: próximamente');
             if(nextRole!=='owner')return p;
