@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  function init() {
   const host = document.getElementById('gaWorld02Closed');
   if (!host || !host.querySelector('.ga-city') || host.dataset.neonBound) return;
   host.dataset.neonBound = '1';
@@ -53,4 +54,8 @@
   window.addEventListener('pageshow',event => { if (event.persisted) refresh(); });
   window.addEventListener('online',refresh);
   refresh();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else if (document.readyState === 'interactive') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
 })();
