@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  const host = document.querySelector('.v3-world-slide-03 .v3-world-locked');
-  if (!host || host.dataset.neonBound) return;
+  const host = document.getElementById('gaWorld02Closed');
+  if (!host || !host.querySelector('.ga-city') || host.dataset.neonBound) return;
   host.dataset.neonBound = '1';
   const sb = window.GeoArmyAccount?.client;
   const city = host.querySelector('.ga-city');
