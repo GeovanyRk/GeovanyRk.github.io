@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const start = Date.parse('2027-01-02T00:00:00-05:00');
-  const end = Date.parse('2027-02-01T00:00:00-05:00');
+  const end = Date.parse('2027-03-01T00:00:00-05:00');
   const root = document.documentElement;
   const page = document.currentScript.dataset.neonPage;
   const home = page === 'index';
