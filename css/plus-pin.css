@@ -111,66 +111,64 @@
 
 .v3-planet-nav a.ga-plus-pin[hidden] { display: none !important; }
 
-/* Reliquia esmeralda: textura WebP transparente y texto HTML independiente. */
-.v3-planet-nav #gaPlusPin { transform: translate(-50%, -75%); gap: 2px; }
+.v3-planet-nav a.ga-plus-pin .ga-plus-pin__art{width:90%;height:90%;object-fit:contain;position:absolute;inset:5%;transform:none;max-width:none;max-height:none;}
+
+/* NEON EMPIRE — emblema aprobado, solamente geoarmy-v2.
+   El nombre está integrado en el arte; aria-label sigue en el enlace. */
 .v3-planet-nav #gaPlusPin .ga-plus-pin__gem {
-  width:112px; height:79px; border:0 !important; border-radius:0;
-  background:none !important; box-shadow:none; animation:none; overflow:visible;
-  transform:scale(1);
-  transition:transform .3s ease;
-}
-.v3-planet-nav #gaPlusPin:focus-visible .ga-plus-pin__gem { transform:scale(1.18); box-shadow:none; }
-@media (hover:hover) and (pointer:fine) {
-  .v3-planet-nav #gaPlusPin:hover .ga-plus-pin__gem { transform:scale(1.18); box-shadow:none; }
-}
-/* En escritorio ancho, centrar Plus entre el taller y el planeta principal. */
-@media (min-width:1301px) {
-  .v3-planet-nav #gaPlusPin { left:calc(var(--mx) - 75px); }
-}
-@media (prefers-reduced-motion:reduce) {
-  .v3-planet-nav #gaPlusPin .ga-plus-pin__gem { transition:none; }
-  .v3-planet-nav #gaPlusPin:hover .ga-plus-pin__gem,
-  .v3-planet-nav #gaPlusPin:focus-visible .ga-plus-pin__gem { transform:none; }
+  width: clamp(96px, 11vw, 132px);
+  height: auto;
+  aspect-ratio: 656 / 574;
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 .v3-planet-nav #gaPlusPin .ga-plus-pin__art {
-  display:block; width:100%; height:100%; object-fit:contain;
-  -webkit-mask-image:none; mask-image:none; pointer-events:none;
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-mask-image: none;
+  mask-image: none;
+  pointer-events: none;
 }
-.v3-planet-nav #gaPlusPin .ga-plus-pin__title {
-  display:block; white-space:nowrap; padding:4px 8px;
-  font:800 10px/1.2 Orbitron,Inter,sans-serif; letter-spacing:.025em;
-  color:#f4fff9; text-transform:uppercase; border:1px solid #d7b665;
-  border-radius:5px; background:linear-gradient(180deg,#192c28,#061713);
-  box-shadow:inset 0 0 0 1px #77613b;
+.v3-planet-nav #gaPlusPin:hover .ga-plus-pin__gem,
+.v3-planet-nav #gaPlusPin:focus-visible .ga-plus-pin__gem {
+  box-shadow: none;
+  transform: scale(1.12);
 }
-.v3-planet-nav #gaPlusPin .ga-plus-pin__title b { color:#65f5b7; font-weight:900; }
-.v3-planet-nav #gaPlusPin .ga-plus-pin__shine {
-  position:absolute; inset:0; pointer-events:none; overflow:hidden;
-  clip-path:polygon(49.4% 3%,79% 51%,49.4% 94%,20% 51%);
-  display:none;
+.v3-planet-nav #gaPlusPin:focus-visible { outline-color: #67efff; }
+.v3-planet-nav #gaPlusPin[data-plus="open"] .ga-plus-pin__gem {
+  animation: gaPlusNeonPulse 3.2s ease-in-out infinite;
 }
-.v3-planet-nav #gaPlusPin[data-plus="open"] .ga-plus-pin__shine { display:block; }
-.v3-planet-nav #gaPlusPin .ga-plus-pin__shine::before {
-  content:""; position:absolute; top:0; bottom:0; width:36%; left:0;
-  background:linear-gradient(90deg,transparent,rgba(213,255,241,.32),transparent);
-  transform:translateX(-110%) skewX(-18deg); opacity:0;
-  animation:gaPlusRelicShine 6s ease-in-out infinite;
+@keyframes gaPlusNeonPulse {
+  0%, 100% { filter: drop-shadow(0 0 3px #47eaff66); }
+  50% { filter: drop-shadow(0 0 8px #ff4de8aa); }
 }
-@keyframes gaPlusRelicShine {
-  0%,67% { transform:translateX(-110%) skewX(-18deg); opacity:0; }
-  73% { opacity:.8; }
-  89% { transform:translateX(320%) skewX(-18deg); opacity:0; }
-  100% { transform:translateX(320%) skewX(-18deg); opacity:0; }
+.v3-planet-nav #gaPlusPin[data-plus="locked"] .ga-plus-pin__art {
+  filter: saturate(.62) brightness(.78);
 }
-.v3-planet-nav #gaPlusPin[data-plus="locked"] .ga-plus-pin__art { opacity:.75; }
-.v3-planet-nav #gaPlusPin[data-plus="locked"] .ga-plus-pin__title { color:#c0d7cc; border-color:#9b926b; }
-.v3-planet-nav #gaPlusPin[data-plus="unverified"] .ga-plus-pin__art { opacity:.85; }
+.v3-planet-nav #gaPlusPin[data-plus="unverified"] .ga-plus-pin__gem {
+  outline: 1px dashed #e6c872;
+  outline-offset: 1px;
+  border-radius: 12px;
+}
 .v3-planet-nav #gaPlusPin .ga-plus-pin__lock,
-.v3-planet-nav #gaPlusPin[data-plus="unverified"] .ga-plus-pin__gem::after { z-index:2; right:0; bottom:3%; }
-@media (max-width:560px) {
-  .v3-planet-nav #gaPlusPin .ga-plus-pin__gem { width:80px; height:56px; }
-  .v3-planet-nav #gaPlusPin .ga-plus-pin__title { font-size:8px; padding:3px 5px; }
+.v3-planet-nav #gaPlusPin[data-plus="unverified"] .ga-plus-pin__gem::after {
+  z-index: 2;
 }
-@media (prefers-reduced-motion:reduce) {
-  .v3-planet-nav #gaPlusPin .ga-plus-pin__shine::before { animation:none; }
+@media (max-width: 560px) {
+  /* El carrusel móvil recorta su borde superior e izquierdo. Dejar margen para el flotado y el foco. */
+  .v3-planet-nav #gaPlusPin { top: calc(var(--my) + 26px); left: max(var(--mx), 32px); }
+  .v3-planet-nav #gaPlusPin .ga-plus-pin__gem { width: clamp(72px, 21vw, 96px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3-planet-nav #gaPlusPin .ga-plus-pin__gem { transition: none; }
+  .v3-planet-nav #gaPlusPin[data-plus="open"] .ga-plus-pin__gem { animation: none; }
+  .v3-planet-nav #gaPlusPin:hover .ga-plus-pin__gem,
+  .v3-planet-nav #gaPlusPin:focus-visible .ga-plus-pin__gem { transform: none; }
 }
